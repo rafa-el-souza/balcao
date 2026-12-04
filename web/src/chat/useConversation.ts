@@ -3,10 +3,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -26,6 +28,7 @@ import {
 } from "./api";
 import type { Challenge } from "./challenge";
 import { awaiting, initialState, reduce } from "./conversation";
+import { forgetSession, hasRecentSession, markSession } from "./sessionMark";
 
 // FR-18: the replies and the trace's spans arrive over Action Cable, on the
 // conversation's stream; while the socket is unavailable the page asks
@@ -58,6 +61,13 @@ export const RESUBSCRIBE_MS = 30_000;
 export const CURRENT = ["conversations", "current"] as const;
 
 type OpenerKey = keyof typeof openers;
+
+// What the composer's place shows of the anti-bot check
+// (docs/prototype/chat-check*.html): it runs, where the field will be; it
+// asks for a tick, Cloudflare's box over the field and the suggestions; it
+// failed, with its words and, unless the browser cannot run it, a retry;
+// or nothing, and the field is there.
+export type Check = "running" | "asking" | "failed" | null;
 const LANG = { pt: "pt-BR", en: "en", es: "es" } as const;
 
 export function isOpener(key: string | null): key is OpenerKey {
@@ -104,6 +114,49 @@ export function useConversation(challenge: Challenge) {
   const cable = useContext(CableContext);
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(reduce, initialState);
+  // A browser back within its cookie's life asks for its session without the
+  // check first (sessionMark.ts); any other page's first session waits for
+  // the check, which the composer's place shows from the start. The server's
+  // HTML is drawn knowing no mark (entry-server.tsx): the browser reads its
+  // own as the page hydrates, before it paints and before the first session
+  // is asked for (open, below).
+  const resumeFirst = useRef(false);
+  // A session that needs the check is on its way: the field waits for it.
+  // The server's HTML is drawn so, as most visits begin, and a browser back
+  // gets its field as the page hydrates (the review of pull request #79, V2:
+  // drawn with the field, a first visit painted a field that turned into the
+  // check, losing a tap or words typed before).
+  const [checking, setChecking] = useState(true);
+  // The page greets before its conversation answers: a first visit's, and
+  // one whose resume was refused, has none to show (the review of pull
+  // request #79, C1: tied to the check, the greeting went between the
+  // session and the conversation's answer).
+  const [fresh, setFresh] = useState(false);
+  // The opener the address brought (?say=), until a session opens for it.
+  const say = useRef<OpenerKey | null>(null);
+  // The opener the address brought (?say=), taken off it once, as the page
+  // hydrates: a page that came with one greets with no openers of its own,
+  // since the visitor chose one already (the review of pull request #79, V1).
+  const tookSay = useRef(false);
+  useLayoutEffect(() => {
+    if (!tookSay.current) {
+      tookSay.current = true;
+      say.current = takeSay();
+    }
+    const returning = hasRecentSession();
+    resumeFirst.current = returning;
+    // A value the server's HTML cannot know, read once as the page hydrates
+    // (react.dev, "Displaying different content on the server and the
+    // client"), before the browser paints what hydrated.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's own mark, which the server's HTML cannot know
+    if (returning) setChecking(false);
+    else setFresh(say.current === null);
+  }, []);
+  const phase = useSyncExternalStore(
+    challenge.subscribe,
+    () => challenge.phase,
+    () => "idle",
+  );
   // The first session answered: the conversation may be asked for.
   const [opened, setOpened] = useState(false);
   // The cable's subscription to the conversation's stream is confirmed.
@@ -140,17 +193,31 @@ export function useConversation(challenge: Challenge) {
   // any session (C3), until a session opens.
   const sessions = useRef<Promise<unknown>>(Promise.resolve());
   const minting = useRef<Promise<Outcome<Session>> | null>(null);
-  // The opener the address brought (?say=), until a session opens for it.
-  const say = useRef<OpenerKey | null>(null);
   const refusedCheck = useRef(false);
+  // The resume was refused: the page has no cookie, and a session that names
+  // the language alone would go out with neither token nor cookie, which the
+  // server refuses and the edge counts (SR-01); the check's session names it
+  // instead (the review of pull request #79, C4).
+  const cookieGone = useRef(false);
+  //
+  // A browser back within its cookie's life first resumes: a session without
+  // a token whose refusal only means the cookie did not come back, so the
+  // page runs the check next and says nothing of it. A session that opens
+  // marks the browser; one the server answers needs the check forgets the
+  // mark (sessionMark.ts).
   const session = useCallback(
-    (locale: Locale, mint = false): Promise<Outcome<Session>> => {
+    (
+      locale: Locale,
+      mint = false,
+      resume = false,
+    ): Promise<Outcome<Session>> => {
       if (mint && minting.current) return minting.current;
       const next = sessions.current.then(
         async (): Promise<Outcome<Session>> => {
           // A switch of language queued before the refusal came asks
           // nothing either (the fix review of #53, R3).
-          if (!mint && refusedCheck.current) return { kind: "challenge" };
+          if (!mint && (refusedCheck.current || cookieGone.current))
+            return { kind: "challenge" };
           const token = mint ? await challenge.token() : null;
           if (mint && token === null && refusedCheck.current) {
             dispatch({
@@ -162,6 +229,8 @@ export function useConversation(challenge: Challenge) {
           const opened = await api.session(locale, token);
           if (opened.kind === "ok") {
             refusedCheck.current = false;
+            cookieGone.current = false;
+            markSession();
             dispatch({
               type: "session",
               conversationId: opened.value.conversation_id,
@@ -169,11 +238,17 @@ export function useConversation(challenge: Challenge) {
               brl: opened.value.brl,
             });
           } else if (opened.kind === "challenge") {
-            refusedCheck.current = true;
-            dispatch({
-              type: "challenged",
-              unsupported: challenge.unsupported,
-            });
+            forgetSession();
+            if (resume) {
+              cookieGone.current = true;
+              setFresh(say.current === null);
+            } else {
+              refusedCheck.current = true;
+              dispatch({
+                type: "challenged",
+                unsupported: challenge.unsupported,
+              });
+            }
           }
           return opened;
         },
@@ -181,8 +256,11 @@ export function useConversation(challenge: Challenge) {
       sessions.current = next.catch(() => undefined);
       if (mint) {
         minting.current = next;
+        setChecking(true);
         const settled = () => {
-          if (minting.current === next) minting.current = null;
+          if (minting.current !== next) return;
+          minting.current = null;
+          setChecking(false);
         };
         next.then(settled, settled);
       }
@@ -200,6 +278,7 @@ export function useConversation(challenge: Challenge) {
       // a session stands now (the fix review of pull request #53, R1).
       if (answer.kind === "ok") {
         refusedCheck.current = false;
+        cookieGone.current = false;
         dispatch({ type: "snapshot", answer: answer.value });
       }
       if (!loaded.current) {
@@ -350,6 +429,7 @@ export function useConversation(challenge: Challenge) {
       const at = new Date(serverNow()).toISOString();
       if (outcome.kind === "ok") {
         refusedCheck.current = false;
+        cookieGone.current = false;
         // A page whose first session failed, or met the edge's limit, has not
         // asked for its conversation: the message's session lets it, and the
         // conversation's answer sets the conversation the page follows (the
@@ -449,7 +529,13 @@ export function useConversation(challenge: Challenge) {
   // the server refused the check (SR-39). The opener the address brought is
   // sent once a session opens (say, above).
   const open = useCallback(async () => {
-    const opened = await session(language(), true);
+    let opened: Outcome<Session> | null = null;
+    if (resumeFirst.current) {
+      resumeFirst.current = false;
+      opened = await session(language(), false, true);
+    }
+    if (opened === null || opened.kind === "challenge")
+      opened = await session(language(), true);
     // A load that ends here has said so: the conversation's answers that a
     // message opens later are polls (row IR-U1).
     if (opened.kind === "limit") {
@@ -478,7 +564,6 @@ export function useConversation(challenge: Challenge) {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    say.current = takeSay();
     void open();
   }, [open]);
 
@@ -499,9 +584,33 @@ export function useConversation(challenge: Challenge) {
 
   const refused = waiting ? pollRefused : null;
   const offline = waiting && refused === null && pollFailures >= 2;
+  // A tick keeps the check's panel, Cloudflare's box with its answer, until
+  // the session answers: drawn as running again, the box sat over the sheet's
+  // words (found verifying the fix review of #79, X1). Adjusted as the page
+  // draws, as React's guide does for state that follows a value.
+  const [ticked, setTicked] = useState(false);
+  if (phase === "asking" && !ticked) setTicked(true);
+  if (ticked && phase !== "asking" && !checking) setTicked(false);
+  // A check that runs or asks for a tick comes before a refusal it may end:
+  // a send after a refusal asks for a new session, and its check is shown
+  // (the review of pull request #79, C2).
+  const check: Check =
+    phase === "asking" || (ticked && checking && phase !== "running")
+      ? "asking"
+      : checking || phase === "running"
+        ? "running"
+        : state.challenged !== null
+          ? "failed"
+          : null;
 
   return {
     state,
+    check,
+    // Cloudflare's check itself, in the browser: the server's HTML draws the
+    // field waiting with none running (the fix review of #79, R1).
+    checkRuns: phase === "running",
+    // Greet before the conversation answers (Thread.tsx).
+    early: fresh && state.phase === "loading",
     offline,
     refused,
     send,

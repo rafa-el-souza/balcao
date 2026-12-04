@@ -1012,6 +1012,128 @@ body {
   color: var(--color-ink-2);
 }
 
+/* The anti-bot check in the composer's place. While Cloudflare's check runs, asks for a tick or
+   fails, a panel stands over the sheet and the suggestions, which keep their room underneath
+   (hidden and inert), so nothing around the composer moves when the check passes and the field
+   comes back. The panel is the sheet's frame without its paper, as a field that takes nothing. */
+.check-place {
+  position: relative;
+}
+
+.check-place[data-check] > .composer-row,
+.check-place[data-check] > .suggest {
+  visibility: hidden;
+}
+
+.check {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-rule-strong);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.check p {
+  margin: 0;
+}
+
+
+.check-failed {
+  color: var(--color-ink);
+}
+
+.stage .check-retry {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+/* While the check runs the sheet stays in place without its paper, saying so where the field will
+   be; the suggestions wait, drawn as controls that take nothing, and the send button comes back
+   with the field. */
+.composer-row:has(.check-field) {
+  background: none;
+}
+
+.check-field {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch);
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--color-ink-2);
+  font-style: italic;
+}
+
+/* The pharmacy's cross breathes beside the words as it does beside "pensando…", a little further
+   from them (the owner, 2026-12-04). */
+@media (prefers-reduced-motion: no-preference) {
+  .check-field .lamp {
+    animation: lamp 1.6s ease-in-out infinite;
+  }
+}
+
+/* Cloudflare's own box, drawn by hand from a screenshot of the real one (300 x 65 px, light theme,
+   in the page's language); the page cannot style what is inside it. Its colours are Cloudflare's. */
+.cf-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 300px;
+  height: 65px;
+  padding: 0 12px 0 16px;
+  border: 1px solid #e0e0e0;
+  background: #fafafa;
+  color: #232323;
+  font: 14px/1.2 system-ui, sans-serif;
+  font-style: normal;
+  text-align: left;
+}
+
+.cf-tick {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #6b6b6b;
+  border-radius: 3px;
+  background: #fff;
+}
+
+.cf-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.cf-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.cf-brand small {
+  font-size: 8px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
 /* The instrument: the glass box, on the receipt's roll. */
 .glass {
   display: flex;

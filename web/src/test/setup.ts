@@ -15,7 +15,11 @@ beforeEach(() => {
 // they are off here, so every test file imports from "vitest" explicitly.
 afterEach(() => {
   cleanup();
-  if (typeof window !== "undefined") uninstallTurnstile();
+  if (typeof window !== "undefined") {
+    uninstallTurnstile();
+    // The mark of a recent session a page left (chat/sessionMark.ts).
+    localStorage.clear();
+  }
   // The tab's icon a test put in the head (test/tabIcon.ts); the tests that
   // run in Node have no document.
   if (typeof document === "undefined") return;

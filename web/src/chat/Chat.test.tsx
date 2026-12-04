@@ -23,7 +23,9 @@ import { DUMMY_TOKEN, turnstile } from "../test/fakeTurnstile";
 import { renderPage } from "../test/render";
 import { LIT_ICON, tabIcon } from "../test/tabIcon";
 import { serverClock } from "./api";
+import { render as prerender } from "../entry-server";
 import { Chat } from "./Chat";
+import { hasRecentSession, markSession } from "./sessionMark";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const pt = ptBR.chat;
@@ -49,6 +51,14 @@ const ready = () =>
   waitFor(() => {
     expect(server.polls()).toHaveLength(1);
   });
+
+// The composer's field and suggestions, and the anti-bot check's panel over
+// them while it asks for a tick or failed (docs/prototype/chat-check*.html).
+const place = () => document.querySelector("[data-place]") as HTMLElement;
+const reset = () => screen.getByRole("button", { name: pt.glass.reset });
+// What a screen reader hears of the check (Composer.tsx).
+const checkStatus = () =>
+  document.querySelector("[data-check-status]") as HTMLElement;
 
 function type(text: string) {
   fireEvent.change(field(), { target: { value: text } });
@@ -117,10 +127,11 @@ describe("FR-21 the chat's openers (threat model SR-34)", () => {
 });
 
 // Threat model SR-39, ADR-0012: the server mints a visitor only with the token
-// of Cloudflare Turnstile's widget, which the page runs as it loads, under the
-// composer, saying who runs it; a page that brings back its cookie needs none.
+// of Cloudflare Turnstile's widget, which the page runs as it loads, in the
+// composer's place, saying who runs it; a page that brings back its cookie
+// needs none.
 describe("SR-39 FR-18 the anti-bot check", () => {
-  it("runs the widget under the composer, in the page's language, and says who runs the check", async () => {
+  it("runs the widget in the composer's place, in the page's language, and says who runs the check", async () => {
     renderPage(<Chat />);
     await ready();
 
@@ -132,7 +143,8 @@ describe("SR-39 FR-18 the anti-bot check", () => {
       appearance: "interaction-only",
     });
     const form = field().closest("form");
-    expect(form).toContainElement(widget[0]?.container ?? null);
+    expect(place()).toContainElement(widget[0]?.container ?? null);
+    expect(form).toContainElement(place());
     expect(
       within(form as HTMLElement).getByText(pt.antibot),
     ).toBeInTheDocument();
@@ -176,10 +188,18 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     server.answers.session.push({ status: 403, body: { error: "challenge" } });
     renderPage(<Chat />);
 
-    const retry = await within(thread()).findByRole("button", {
+    const retry = await within(place()).findByRole("button", {
       name: pt.challengeRetry,
     });
-    expect(within(thread()).getByText(pt.challenge)).toBeInTheDocument();
+    expect(within(place()).getByText(pt.challenge)).toBeInTheDocument();
+    expect(place()).toHaveAttribute("data-check", "failed");
+    expect(
+      screen.queryByRole("textbox", { name: pt.composer.label }),
+    ).toBeNull();
+    // Nothing can be sent: the greeting and its openers go, and the panel
+    // is the page's one word.
+    expect(within(thread()).queryByText(pt.greeting)).toBeNull();
+    expect(within(thread()).queryAllByRole("button")).toEqual([]);
     expect(server.polls()).toEqual([]);
 
     fireEvent.click(retry);
@@ -191,14 +211,16 @@ describe("SR-39 FR-18 the anti-bot check", () => {
       { language: "pt-BR", turnstile_token: DUMMY_TOKEN },
       undefined,
     ]);
-    expect(within(thread()).queryByText(pt.challenge)).toBeNull();
+    expect(screen.queryByText(pt.challenge)).toBeNull();
     expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
+    expect(field()).toBeInTheDocument();
   });
 
   // The review of pull request #53 (its web verifier's V4): an opener that
   // could not go before the visitor wrote is dropped, never sent after the
-  // visitor's own words.
-  it("drops the opener the page came with once the visitor writes before a session opened", async () => {
+  // visitor's own words. With the check failed the field is covered: the
+  // glass box's commands are the visitor's words that can still go.
+  it("drops the opener the page came with once the visitor sends a command before a session opened", async () => {
     window.history.replaceState(null, "", "/chat?say=stock_pt");
     server.answers.session.push(
       { status: 403, body: { error: "challenge" } },
@@ -206,17 +228,16 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     );
     server.answers.messages.push({ status: 401, body: { error: "session" } });
     renderPage(<Chat />);
-    await within(thread()).findByRole("button", { name: pt.challengeRetry });
+    await within(place()).findByRole("button", { name: pt.challengeRetry });
 
-    type("tem dipirona?");
-    fireEvent.keyDown(field(), { key: "Enter" });
+    fireEvent.click(reset());
     await waitFor(() => {
       expect(
         server.requests.filter((request) => request.path === "/api/session"),
       ).toHaveLength(2);
     });
     fireEvent.click(
-      await within(thread()).findByRole("button", { name: pt.challengeRetry }),
+      await within(place()).findByRole("button", { name: pt.challengeRetry }),
     );
 
     await ready();
@@ -231,7 +252,7 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     renderPage(<Chat />);
 
     fireEvent.click(
-      await within(thread()).findByRole("button", { name: pt.challengeRetry }),
+      await within(place()).findByRole("button", { name: pt.challengeRetry }),
     );
 
     await waitFor(() => {
@@ -256,11 +277,11 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     });
 
     expect(
-      await within(thread()).findByText(pt.challengeUnsupported),
+      await within(place()).findByText(pt.challengeUnsupported),
     ).toBeInTheDocument();
-    expect(within(thread()).queryByText(pt.challenge)).toBeNull();
+    expect(screen.queryByText(pt.challenge)).toBeNull();
     expect(
-      within(thread()).queryByRole("button", { name: pt.challengeRetry }),
+      screen.queryByRole("button", { name: pt.challengeRetry }),
     ).toBeNull();
   });
 
@@ -284,7 +305,7 @@ describe("SR-39 FR-18 the anti-bot check", () => {
       turnstile().fail();
     });
 
-    await screen.findByText(en.chat.challenge);
+    await within(place()).findByText(en.chat.challenge);
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(server.requests).toHaveLength(1);
   });
@@ -295,15 +316,15 @@ describe("SR-39 FR-18 the anti-bot check", () => {
   it("drops the refusal once a message goes through on a cookie another tab got", async () => {
     server.answers.session.push({ status: 403, body: { error: "challenge" } });
     renderPage(<Chat />);
-    await within(thread()).findByText(pt.challenge);
+    await within(place()).findByText(pt.challenge);
 
-    type("tem dipirona?");
-    fireEvent.keyDown(field(), { key: "Enter" });
+    fireEvent.click(reset());
     await ready();
 
     await waitFor(() => {
-      expect(within(thread()).queryByText(pt.challenge)).toBeNull();
+      expect(screen.queryByText(pt.challenge)).toBeNull();
     });
+    expect(field()).toBeInTheDocument();
     const switches = screen.getAllByRole("button", { name: /^ES Español$/ });
     fireEvent.click(switches[0] as HTMLElement);
     await waitFor(() => {
@@ -324,16 +345,16 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     type("tem dipirona?");
     fireEvent.keyDown(field(), { key: "Enter" });
 
-    expect(await within(thread()).findByText(pt.challenge)).toBeInTheDocument();
+    expect(await within(place()).findByText(pt.challenge)).toBeInTheDocument();
     expect(
       within(thread()).getByRole("button", { name: pt.retry }),
     ).toBeInTheDocument();
 
     fireEvent.click(
-      within(thread()).getByRole("button", { name: pt.challengeRetry }),
+      within(place()).getByRole("button", { name: pt.challengeRetry }),
     );
     await waitFor(() => {
-      expect(within(thread()).queryByText(pt.challenge)).toBeNull();
+      expect(screen.queryByText(pt.challenge)).toBeNull();
     });
     const sessions = server.requests.filter(
       (request) => request.path === "/api/session",
@@ -366,7 +387,7 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     expect(
       server.requests.filter((request) => request.path === "/api/session"),
     ).toHaveLength(2);
-    expect(within(thread()).getByText(pt.challenge)).toBeInTheDocument();
+    expect(within(place()).getByText(pt.challenge)).toBeInTheDocument();
   });
 
   // Review finding C4 of pull request #53: the polls that find the cookie
@@ -411,7 +432,7 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     act(() => {
       turnstile().fail();
     });
-    await within(thread()).findByText(pt.challenge);
+    await within(place()).findByText(pt.challenge);
     expect(server.requests).toHaveLength(1);
 
     const switches = screen.getAllByRole("button", { name: /^EN English$/ });
@@ -451,6 +472,161 @@ describe("SR-39 FR-18 the anti-bot check", () => {
       { language: "pt-BR", turnstile_token: DUMMY_TOKEN },
     ]);
     expect(turnstile().resets).toEqual(["widget-1"]);
+  });
+});
+
+// The check stands where the field will be, and nothing around the composer
+// moves when it passes (docs/prototype/chat-check.html, chat-check-tick.html,
+// chat-check-failed.html; the owner's choice of 2026-12-04). The heights are
+// measured in a browser (e2e/check-place.e2e.ts).
+describe("SR-39 FR-18 the check in the composer's place", () => {
+  it("says the check runs where the field will be, with the suggestions waiting, and gives the field once the session opens", async () => {
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+
+    expect(place()).toHaveAttribute("data-check", "running");
+    expect(within(place()).getAllByText(pt.checking)).toHaveLength(1);
+    expect(
+      screen.queryByRole("textbox", { name: pt.composer.label }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: pt.composer.send })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: pt.composer.reserve }),
+    ).toBeDisabled();
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+
+    act(() => {
+      turnstile().solve();
+    });
+    await ready();
+
+    expect(place()).not.toHaveAttribute("data-check");
+    expect(field()).toBeInTheDocument();
+    expect(screen.queryByText(pt.checking)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: pt.composer.reserve }),
+    ).toBeEnabled();
+  });
+
+  it("greets a first visit while the check runs, and sends an opener pressed meanwhile once the session opens", async () => {
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+
+    expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
+    fireEvent.click(
+      within(thread()).getByRole("button", { name: openers.stock_pt.text }),
+    );
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    expect(server.sent()).toEqual([]);
+
+    act(() => {
+      turnstile().solve();
+    });
+
+    await waitFor(() => {
+      expect(server.sent()).toHaveLength(1);
+    });
+    expect(server.sent()[0]?.body).toMatchObject({ say: "stock_pt" });
+  });
+
+  it("shows Cloudflare's box in the composer's place while it asks for a tick, says so, and gives the field once it is ticked", async () => {
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+
+    act(() => {
+      turnstile().interactive();
+    });
+
+    expect(place()).toHaveAttribute("data-check", "asking");
+    const box = turnstile().rendered[0]?.container ?? null;
+    expect(place()).toContainElement(box);
+    expect(checkStatus()).toHaveTextContent(pt.checkTick);
+    // What the box covers keeps its room, and takes nothing.
+    for (const covered of place().querySelectorAll(":scope > [inert]"))
+      expect(covered).not.toContainElement(box);
+    expect(place().querySelectorAll(":scope > [inert]")).toHaveLength(2);
+
+    act(() => {
+      turnstile().solve();
+    });
+    await ready();
+    expect(place()).not.toHaveAttribute("data-check");
+    expect(checkStatus()).toBeEmptyDOMElement();
+    expect(field()).toBeInTheDocument();
+  });
+
+  it("says the check failed in the composer's place, as a status the visitor hears", async () => {
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+
+    act(() => {
+      turnstile().fail();
+    });
+
+    await waitFor(() => {
+      expect(place()).toHaveAttribute("data-check", "failed");
+    });
+    expect(checkStatus()).toHaveTextContent(pt.challenge);
+  });
+});
+
+// A browser that opened a session within its cookie's life asks for it
+// without the check first; the check runs only when the server answers that
+// the cookie did not come back (chat/sessionMark.ts).
+describe("SR-39 FR-18 a browser back within its cookie's life", () => {
+  it("asks for its session without the check, runs none when its cookie answers, and shows the field from the start", async () => {
+    markSession();
+    renderPage(<Chat />);
+
+    expect(field()).toBeInTheDocument();
+    expect(place()).not.toHaveAttribute("data-check");
+    await ready();
+
+    expect(server.requests[0]?.body).toEqual({ language: "pt-BR" });
+    expect(turnstile().rendered).toEqual([]);
+  });
+
+  it("runs the check when its cookie did not come back, and says no refusal meanwhile", async () => {
+    markSession();
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    renderPage(<Chat />);
+    await ready();
+
+    const sessions = server.requests.filter(
+      (request) => request.path === "/api/session",
+    );
+    expect(sessions.map((request) => request.body)).toEqual([
+      { language: "pt-BR" },
+      { language: "pt-BR", turnstile_token: DUMMY_TOKEN },
+    ]);
+    expect(screen.queryByText(pt.challenge)).toBeNull();
+    expect(field()).toBeInTheDocument();
+    expect(hasRecentSession()).toBe(true);
+  });
+
+  it("is marked once a session opens, and forgets the mark when the server answers that the check is needed", async () => {
+    renderPage(<Chat />);
+    await ready();
+    expect(hasRecentSession()).toBe(true);
+
+    server.answers.messages.push({ status: 401, body: { error: "session" } });
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    type("tem dipirona?");
+    fireEvent.keyDown(field(), { key: "Enter" });
+
+    await within(place()).findByText(pt.challenge);
+    expect(hasRecentSession()).toBe(false);
   });
 });
 
@@ -550,16 +726,22 @@ describe("FR-18 the composer", () => {
     type("a".repeat(800));
     expect(screen.queryByText(/de 1\.000/)).toBeNull();
 
+    // The composer's own status, beside the anti-bot check's in its place.
+    const announced = () =>
+      screen
+        .getAllByRole("status")
+        .filter((status) => !status.hasAttribute("data-check-status"));
     type("a".repeat(801));
     expect(field()).toHaveAccessibleDescription("801 de 1.000");
-    expect(screen.getByRole("status")).toHaveTextContent("801 de 1.000");
+    expect(announced()).toHaveLength(1);
+    expect(announced()[0]).toHaveTextContent("801 de 1.000");
 
     // Announced when it appears and at the limit, not at every key.
     type("a".repeat(802));
     expect(field()).toHaveAccessibleDescription("802 de 1.000");
-    expect(screen.getByRole("status")).toHaveTextContent("801 de 1.000");
+    expect(announced()[0]).toHaveTextContent("801 de 1.000");
     type("a".repeat(1000));
-    expect(screen.getByRole("status")).toHaveTextContent("1.000 de 1.000");
+    expect(announced()[0]).toHaveTextContent("1.000 de 1.000");
   });
 
   it("puts a suggestion in the field for the visitor to finish, and sends nothing", async () => {
@@ -1752,7 +1934,10 @@ describe("FR-21 one session at a time", () => {
     expect(sessions()[1]?.body).toEqual({ language: "en" });
   });
 
+  // A first visit's field waits for the check and its session: a browser
+  // back within its cookie's life has its field from the start.
   it("sends a message typed before the first session answers only after it, once", async () => {
+    markSession();
     const release = holdFirstSession();
     renderPage(<Chat />);
     await waitFor(() => {
@@ -2085,5 +2270,428 @@ describe("FR-18 and FR-21 the fixes' own edges (fix review of pull request #14)"
 
     // The first still waits for its reply (NFR-03).
     expect(items()).toEqual(["primeira", "segunda", text, pt.thinking]);
+  });
+});
+
+// The review of pull request #79: the anti-bot check in the composer's place.
+describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", () => {
+  const sessions = () =>
+    server.requests.filter((request) => request.path === "/api/session");
+
+  // Holds the first request to a path until the test lets it answer.
+  function holdFirst(path: string) {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let seen = false;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      const first = url === path && !seen;
+      if (first) seen = true;
+      const answer = server.fetch(url, init);
+      return first ? held.then(() => answer) : answer;
+    });
+    return () => {
+      release();
+    };
+  }
+
+  // C1: the greeting and its openers stay from the check to the
+  // conversation's first answer, with no gap where they unmount and come
+  // back, faded in and announced again.
+  it("C1 keeps the greeting and its openers from the check through the conversation's first answer", async () => {
+    const release = holdFirst("/api/conversations/current");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(server.polls()).toHaveLength(1);
+    });
+
+    expect(place()).not.toHaveAttribute("data-check");
+    expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
+    expect(within(thread()).getAllByRole("button")).toHaveLength(
+      Object.keys(openers).length,
+    );
+    release();
+    await act(() => Promise.resolve());
+    expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
+  });
+
+  // V1: a page the landing's opener brought greets with no openers of its
+  // own while the check runs, since the visitor already chose one, which
+  // goes once the check passes.
+  it("V1 offers no greeting and openers while the check runs for an opener the address brought", async () => {
+    window.history.replaceState(null, "", "/chat?say=stock_pt");
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+
+    expect(within(thread()).queryByText(pt.greeting)).toBeNull();
+    expect(within(thread()).queryAllByRole("button")).toEqual([]);
+
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(server.sent()).toHaveLength(1);
+    });
+    expect(server.sent()[0]?.body).toMatchObject({ say: "stock_pt" });
+  });
+
+  // C6: an opener pressed while the check runs is taken: "pensando…" says
+  // so under it, as the drawings' notes promise, until its answer.
+  it("C6 says 'pensando…' under an opener pressed while the check runs", async () => {
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    fireEvent.click(
+      within(thread()).getByRole("button", { name: openers.stock_pt.text }),
+    );
+
+    expect(within(thread()).getByText(pt.thinking)).toBeInTheDocument();
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(server.sent()).toHaveLength(1);
+    });
+    expect(within(thread()).getByText(pt.thinking)).toBeInTheDocument();
+  });
+
+  // R2 (the fix review): "pensando…" stays, one line, from the opener
+  // through the check, the session and the message's 202, never unmounted
+  // between them to fade in and be announced again.
+  it("R2 keeps one 'pensando…' from the opener through the session to the message's 202", async () => {
+    turnstile().answer = "hold";
+    const release = holdFirst("/api/messages");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    fireEvent.click(
+      within(thread()).getByRole("button", { name: openers.stock_pt.text }),
+    );
+    const thinking = within(thread()).getByText(pt.thinking).closest("li");
+
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(server.sent()).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(place()).not.toHaveAttribute("data-check");
+    });
+    expect(within(thread()).getByText(pt.thinking).closest("li")).toBe(
+      thinking,
+    );
+    release();
+    await waitFor(() => {
+      expect(server.polls().length).toBeGreaterThan(0);
+    });
+    expect(within(thread()).getByText(pt.thinking).closest("li")).toBe(
+      thinking,
+    );
+  });
+
+  // C7: a screen reader hears that the check runs, as the drawing's note
+  // says, through the panel's status.
+  it("C7 says the check runs as a status", async () => {
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+
+    expect(checkStatus()).toHaveTextContent(pt.checking);
+  });
+
+  // C5: the field a check takes from under the visitor comes back with the
+  // focus it had, and with the words typed in it.
+  it("C5 gives the field back its focus after a check that took its place", async () => {
+    markSession();
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    const release = holdFirst("/api/session");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(sessions()).toHaveLength(1);
+    });
+    field().focus();
+    type("tem dipi");
+    release();
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    expect(
+      screen.queryByRole("textbox", { name: pt.composer.label }),
+    ).toBeNull();
+
+    act(() => {
+      turnstile().solve();
+    });
+    await ready();
+    expect(field()).toHaveValue("tem dipi");
+    expect(field()).toHaveFocus();
+  });
+
+  // R4 (the fix review): a tick in Cloudflare's box is the check's own
+  // focus, not the visitor's move elsewhere.
+  it("R4 gives the field back its focus after a tick in Cloudflare's box", async () => {
+    markSession();
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    const release = holdFirst("/api/session");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(sessions()).toHaveLength(1);
+    });
+    field().focus();
+    release();
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    act(() => {
+      turnstile().interactive();
+    });
+    const box = document.createElement("button");
+    turnstile().rendered[0]?.container.append(box);
+    box.focus();
+
+    act(() => {
+      turnstile().solve();
+    });
+    await ready();
+    expect(field()).toHaveFocus();
+  });
+
+  it("C5 leaves the focus where the visitor moved it during the check", async () => {
+    markSession();
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    const release = holdFirst("/api/session");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(sessions()).toHaveLength(1);
+    });
+    field().focus();
+    release();
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    reset().focus();
+
+    act(() => {
+      turnstile().solve();
+    });
+    await ready();
+    expect(reset()).toHaveFocus();
+  });
+
+  // C3: the panel the visitor must act in is never under the drawer: the
+  // drawer closes when the check asks for a tick or fails, opens on neither,
+  // and does not open by itself once the check passed.
+  it("C3 closes the drawer when the check asks for a tick or fails, and opens none until it passes", async () => {
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    const main = document.querySelector("main") as HTMLElement;
+    const summary = document.querySelector(
+      'button[aria-controls="glass"]',
+    ) as HTMLElement;
+
+    fireEvent.click(summary);
+    expect(main).toHaveAttribute("data-drawer");
+    act(() => {
+      turnstile().interactive();
+    });
+    expect(main).not.toHaveAttribute("data-drawer");
+    fireEvent.click(summary);
+    expect(main).not.toHaveAttribute("data-drawer");
+    expect(summary).toHaveAttribute("aria-expanded", "false");
+
+    act(() => {
+      turnstile().fail();
+    });
+    await waitFor(() => {
+      expect(place()).toHaveAttribute("data-check", "failed");
+    });
+    fireEvent.click(summary);
+    expect(main).not.toHaveAttribute("data-drawer");
+
+    turnstile().answer = "token";
+    fireEvent.click(
+      within(place()).getByRole("button", { name: pt.challengeRetry }),
+    );
+    await ready();
+    expect(main).not.toHaveAttribute("data-drawer");
+    fireEvent.click(summary);
+    expect(main).toHaveAttribute("data-drawer");
+  });
+
+  // V2: the server's HTML is drawn as most visits begin, with the check in
+  // the field's place: a first visit paints no field that turns into the
+  // check as the page hydrates, and a tap or words in it are not lost; a
+  // browser back gets its field as the page hydrates.
+  it("V2 draws the check in the field's place in the server's HTML, the thread empty", () => {
+    const { html } = prerender("chat", "pt-BR");
+
+    expect(html).toContain('data-check="running"');
+    expect(html).toContain(pt.checking);
+    expect(html).not.toContain("<textarea");
+    expect(html).not.toContain(pt.greeting);
+  });
+
+  // R6 (the fix review): a message that goes through proves a cookie, as it
+  // drops a refusal of the check: the switch names the language again.
+  it("R6 names the language again once a message went through after a refused resume and check", async () => {
+    markSession();
+    turnstile().answer = "hold";
+    server.answers.session.push(
+      { status: 403, body: { error: "challenge" } },
+      { status: 403, body: { error: "challenge" } },
+    );
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    fireEvent.click(
+      within(thread()).getByRole("button", { name: openers.stock_pt.text }),
+    );
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(server.sent()).toHaveLength(1);
+    });
+    await ready();
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /^EN English$/ })[0] as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(sessions().at(-1)?.body).toEqual({ language: "en" });
+    });
+  });
+
+  // R1 (the fix review): the server's HTML draws the check, but its status
+  // is empty there, so its words come as a change, which a screen reader
+  // hears.
+  it("R1 leaves the check's status empty in the server's HTML", () => {
+    const { html } = prerender("chat", "pt-BR");
+
+    // Every status the HTML holds closes at once: empty.
+    expect(html.match(/role="status"/g)?.length).toBeGreaterThan(0);
+    expect(html).not.toMatch(/role="status"[^>]*>(?!<\/)/);
+  });
+
+  // X1 (found verifying the fix review): a tick keeps the check's panel,
+  // Cloudflare's box with its answer, until the session answers; drawn as
+  // running, the box sat over the sheet's words.
+  it("X1 keeps the tick's panel until the session answers", async () => {
+    turnstile().answer = "hold";
+    const release = holdFirst("/api/session");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    act(() => {
+      turnstile().interactive();
+    });
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(sessions()).toHaveLength(1);
+    });
+
+    expect(place()).toHaveAttribute("data-check", "asking");
+    release();
+    await ready();
+    expect(place()).not.toHaveAttribute("data-check");
+  });
+
+  // C4: a language switched while the resume was on its way goes out with
+  // the check's token, never with neither token nor cookie, which the
+  // server would refuse and the edge would count (SR-01).
+  it("C4 sends no session without a token or a cookie behind a refused resume", async () => {
+    markSession();
+    turnstile().answer = "hold";
+    const minted = server.defaults.session;
+    server.defaults.session = (body) =>
+      (body as { turnstile_token?: string }).turnstile_token
+        ? typeof minted === "function"
+          ? minted(body)
+          : minted
+        : { status: 403, body: { error: "challenge" } };
+    const release = holdFirst("/api/session");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(sessions()).toHaveLength(1);
+    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /^EN English$/ })[0] as HTMLElement,
+    );
+    release();
+
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(sessions().map((request) => request.body)).toEqual([
+      { language: "pt-BR" },
+    ]);
+    expect(place()).toHaveAttribute("data-check", "running");
+
+    act(() => {
+      turnstile().solve();
+    });
+    expect(
+      await screen.findByRole("textbox", { name: en.chat.composer.label }),
+    ).toBeInTheDocument();
+    expect(sessions().map((request) => request.body)).toEqual([
+      { language: "pt-BR" },
+      { language: "en", turnstile_token: DUMMY_TOKEN },
+    ]);
+  });
+
+  // C2: a check run after a refusal, for an opener the visitor pressed,
+  // shows Cloudflare's box when it asks for a tick, not the refusal.
+  it("C2 shows Cloudflare's box when a check after a refusal asks for a tick", async () => {
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    server.answers.messages.push({ status: 401, body: { error: "session" } });
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    fireEvent.click(
+      within(thread()).getByRole("button", { name: openers.stock_pt.text }),
+    );
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(turnstile().resets).toHaveLength(1);
+    });
+    expect(place()).toHaveAttribute("data-check", "running");
+    // R3 (the fix review): the retry is the refusal's, never a check's.
+    expect(
+      within(place()).queryByRole("button", { name: pt.challengeRetry }),
+    ).toBeNull();
+
+    act(() => {
+      turnstile().interactive();
+    });
+    expect(place()).toHaveAttribute("data-check", "asking");
+    expect(
+      within(place()).queryByRole("button", { name: pt.challengeRetry }),
+    ).toBeNull();
   });
 });

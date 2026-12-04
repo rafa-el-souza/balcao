@@ -1,6 +1,7 @@
 import {
   type KeyboardEvent,
   type ReactNode,
+  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -8,9 +9,10 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Icon } from "../ui/Icon";
+import { Cross, Icon } from "../ui/Icon";
 import parts from "../ui/parts.module.css";
 import styles from "./Chat.module.css";
+import type { Check } from "./useConversation";
 
 // FR-18: a message holds at most 1,000 characters, and the page says so.
 export const MAX_TEXT = 1000;
@@ -23,13 +25,27 @@ const SUGGESTIONS = ["reserve", "pharmacist"] as const;
 const sizesItself = () =>
   typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
-// What the page puts under the suggestions (children): the anti-bot check's
-// widget and its line (Chat.tsx).
+// The anti-bot check stands in the composer's place (design FR-18, threat
+// model SR-39; docs/prototype/chat-check*.html): while it runs, the sheet
+// says so where the field will be, and the suggestions wait; while it asks
+// for a tick or after it failed, the page's panel (Chat.tsx: Cloudflare's
+// box, or the failure's words) covers the sheet and the suggestions, which
+// keep their room underneath and take nothing. So the composer is as tall
+// in every state of the check as with its field, and nothing around it moves
+// when the field comes back. Under it, what the page puts there (children):
+// the line that says who runs the check.
 export function Composer({
   onSend,
+  check = null,
+  checkSay = "",
+  panel,
   children,
 }: {
   onSend: (text: string) => void;
+  check?: Check;
+  // What a screen reader hears of the check (Chat.tsx).
+  checkSay?: string;
+  panel?: ReactNode;
   children?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
@@ -61,7 +77,8 @@ export function Composer({
     if (!element || sizesItself()) return;
     element.style.height = "auto";
     element.style.height = `${String(element.scrollHeight)}px`;
-  }, [text]);
+    // A field a check took comes back at its words' height (C5).
+  }, [text, check]);
 
   const submit = () => {
     const message = text.trim();
@@ -90,6 +107,39 @@ export function Composer({
     submit();
   };
 
+  const covered = check === "asking" || check === "failed";
+
+  // A check takes the field's place, even mid-conversation when the cookie
+  // is gone: the field comes back with its words and, when the visitor was
+  // in it and has not moved elsewhere, with the focus; a composition the
+  // check cut off ends with it (the review of pull request #79, C5).
+  const hadFocus = useRef(false);
+  const placeRef = useRef<HTMLDivElement>(null);
+  const placeField = useCallback((element: HTMLTextAreaElement | null) => {
+    if (element === null && document.activeElement === field.current)
+      hadFocus.current = true;
+    field.current = element;
+  }, []);
+  const held = check !== null;
+  useLayoutEffect(() => {
+    if (held) {
+      composing.current = false;
+      return;
+    }
+    // The focus the check drew into its own panel (a tick in Cloudflare's
+    // box) is not the visitor's move elsewhere (the fix review of pull
+    // request #79, R4).
+    const active = document.activeElement;
+    if (
+      hadFocus.current &&
+      (active === null ||
+        active === document.body ||
+        placeRef.current?.contains(active))
+    )
+      field.current?.focus();
+    hadFocus.current = false;
+  }, [held]);
+
   return (
     <form
       className={styles.composer}
@@ -98,65 +148,85 @@ export function Composer({
         submit();
       }}
     >
-      <div className={styles.composerRow}>
-        <label className={parts.visuallyHidden} htmlFor="message">
-          {t("chat.composer.label")}
-        </label>
-        <textarea
-          ref={field}
-          id="message"
-          rows={1}
-          maxLength={MAX_TEXT}
-          autoComplete="off"
-          placeholder={t("chat.composer.placeholder")}
-          value={text}
-          {...(count !== null ? { "aria-describedby": countId } : {})}
-          onChange={(event) => {
-            setText(event.target.value);
-          }}
-          onKeyDown={onKeyDown}
-          onCompositionStart={() => {
-            composing.current = true;
-          }}
-          onCompositionEnd={() => {
-            composing.current = false;
-          }}
-        />
-        <div className={styles.composerSide}>
-          {count !== null && (
-            <span
-              className={styles.count}
-              id={countId}
-              {...(full ? { "data-full": "" } : {})}
-            >
-              {count}
-            </span>
+      <div
+        ref={placeRef}
+        className={styles.place}
+        data-place=""
+        {...(check !== null ? { "data-check": check } : {})}
+      >
+        <div className={styles.composerRow} inert={covered}>
+          {check !== null ? (
+            <p className={styles.checkField}>
+              <Cross className={styles.lamp} /> {t("chat.checking")}
+            </p>
+          ) : (
+            <>
+              <label className={parts.visuallyHidden} htmlFor="message">
+                {t("chat.composer.label")}
+              </label>
+              <textarea
+                ref={placeField}
+                id="message"
+                rows={1}
+                maxLength={MAX_TEXT}
+                autoComplete="off"
+                placeholder={t("chat.composer.placeholder")}
+                value={text}
+                {...(count !== null ? { "aria-describedby": countId } : {})}
+                onChange={(event) => {
+                  setText(event.target.value);
+                }}
+                onKeyDown={onKeyDown}
+                onCompositionStart={() => {
+                  composing.current = true;
+                }}
+                onCompositionEnd={() => {
+                  composing.current = false;
+                }}
+              />
+              <div className={styles.composerSide}>
+                {count !== null && (
+                  <span
+                    className={styles.count}
+                    id={countId}
+                    {...(full ? { "data-full": "" } : {})}
+                  >
+                    {count}
+                  </span>
+                )}
+                <button type="submit" className={styles.send}>
+                  {t("chat.composer.send")} <Icon name="send" />
+                </button>
+              </div>
+            </>
           )}
-          <button type="submit" className={styles.send}>
-            {t("chat.composer.send")} <Icon name="send" />
-          </button>
         </div>
+        <p className={styles.suggest} inert={covered}>
+          <span className={styles.suggestLabel}>
+            {t("chat.composer.suggestions")}
+          </span>
+          {SUGGESTIONS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className={styles.suggestion}
+              disabled={check !== null}
+              onClick={() => {
+                setText(t(`chat.composer.${name}Text`));
+                field.current?.focus();
+              }}
+            >
+              {t(`chat.composer.${name}`)}
+            </button>
+          ))}
+        </p>
+        {panel}
       </div>
       <p className={parts.visuallyHidden} role="status">
         {announced}
       </p>
-      <p className={styles.suggest}>
-        <span className={styles.suggestLabel}>
-          {t("chat.composer.suggestions")}
-        </span>
-        {SUGGESTIONS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            className={styles.suggestion}
-            onClick={() => {
-              setText(t(`chat.composer.${name}Text`));
-              field.current?.focus();
-            }}
-          >
-            {t(`chat.composer.${name}`)}
-          </button>
-        ))}
+      <p className={parts.visuallyHidden} role="status" data-check-status="">
+        {checkSay}
       </p>
       {children}
     </form>
