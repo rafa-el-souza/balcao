@@ -482,8 +482,7 @@ describe("SR-39 FR-18 the check in the composer's place", () => {
     renderPage(<Chat />);
 
     expect(place()).toHaveAttribute("data-check", "running");
-    // The sheet's words, and the status a screen reader hears (C7).
-    expect(within(place()).getAllByText(pt.checking)).toHaveLength(2);
+    expect(within(place()).getAllByText(pt.checking)).toHaveLength(1);
     expect(
       screen.queryByRole("textbox", { name: pt.composer.label }),
     ).toBeNull();
@@ -2576,6 +2575,17 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     await waitFor(() => {
       expect(sessions().at(-1)?.body).toEqual({ language: "en" });
     });
+  });
+
+  // R1 (the fix review): the server's HTML draws the check, but its status
+  // is empty there, so its words come as a change, which a screen reader
+  // hears.
+  it("R1 leaves the check's status empty in the server's HTML", () => {
+    const { html } = prerender("chat", "pt-BR");
+
+    // Every status the HTML holds closes at once: empty.
+    expect(html.match(/role="status"/g)?.length).toBeGreaterThan(0);
+    expect(html).not.toMatch(/role="status"[^>]*>(?!<\/)/);
   });
 
   // C4: a language switched while the resume was on its way goes out with

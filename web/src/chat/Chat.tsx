@@ -47,6 +47,7 @@ export function Chat() {
   const {
     state,
     check,
+    checkRuns,
     early,
     offline,
     refused,
@@ -276,9 +277,11 @@ export function Chat() {
                   <div className={styles.widget} ref={placeWidget} />
                   <div className={styles.checkSay} role="status">
                     {/* The sheet says it where the field will be; a screen
-                        reader hears it here (the review of pull request #79,
-                        C7). */}
-                    {check === "running" && (
+                        reader hears it here, once the check runs in the
+                        browser: the server's HTML leaves it empty, so the
+                        words come as a change (the reviews of pull request
+                        #79, C7 and R1). */}
+                    {check === "running" && checkRuns && (
                       <span className={parts.visuallyHidden}>
                         {t("chat.checking")}
                       </span>

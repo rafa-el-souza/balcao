@@ -599,6 +599,9 @@ export function useConversation(challenge: Challenge) {
   return {
     state,
     check,
+    // Cloudflare's check itself, in the browser: the server's HTML draws the
+    // field waiting with none running (the fix review of #79, R1).
+    checkRuns: phase === "running",
     // Greet before the conversation answers (Thread.tsx).
     early: fresh && state.phase === "loading",
     offline,
