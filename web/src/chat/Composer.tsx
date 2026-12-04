@@ -1,6 +1,7 @@
 import {
   type KeyboardEvent,
   type ReactNode,
+  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -73,7 +74,8 @@ export function Composer({
     if (!element || sizesItself()) return;
     element.style.height = "auto";
     element.style.height = `${String(element.scrollHeight)}px`;
-  }, [text]);
+    // A field a check took comes back at its words' height (C5).
+  }, [text, check]);
 
   const submit = () => {
     const message = text.trim();
@@ -104,6 +106,28 @@ export function Composer({
 
   const covered = check === "asking" || check === "failed";
 
+  // A check takes the field's place, even mid-conversation when the cookie
+  // is gone: the field comes back with its words and, when the visitor was
+  // in it and has not moved elsewhere, with the focus; a composition the
+  // check cut off ends with it (the review of pull request #79, C5).
+  const hadFocus = useRef(false);
+  const placeField = useCallback((element: HTMLTextAreaElement | null) => {
+    if (element === null && document.activeElement === field.current)
+      hadFocus.current = true;
+    field.current = element;
+  }, []);
+  const held = check !== null;
+  useLayoutEffect(() => {
+    if (held) {
+      composing.current = false;
+      return;
+    }
+    const active = document.activeElement;
+    if (hadFocus.current && (active === null || active === document.body))
+      field.current?.focus();
+    hadFocus.current = false;
+  }, [held]);
+
   return (
     <form
       className={styles.composer}
@@ -128,7 +152,7 @@ export function Composer({
                 {t("chat.composer.label")}
               </label>
               <textarea
-                ref={field}
+                ref={placeField}
                 id="message"
                 rows={1}
                 maxLength={MAX_TEXT}

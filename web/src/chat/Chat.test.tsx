@@ -2370,6 +2370,58 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     expect(within(place()).getByRole("status")).toHaveTextContent(pt.checking);
   });
 
+  // C5: the field a check takes from under the visitor comes back with the
+  // focus it had, and with the words typed in it.
+  it("C5 gives the field back its focus after a check that took its place", async () => {
+    markSession();
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    const release = holdFirst("/api/session");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(sessions()).toHaveLength(1);
+    });
+    field().focus();
+    type("tem dipi");
+    release();
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    expect(
+      screen.queryByRole("textbox", { name: pt.composer.label }),
+    ).toBeNull();
+
+    act(() => {
+      turnstile().solve();
+    });
+    await ready();
+    expect(field()).toHaveValue("tem dipi");
+    expect(field()).toHaveFocus();
+  });
+
+  it("C5 leaves the focus where the visitor moved it during the check", async () => {
+    markSession();
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    const release = holdFirst("/api/session");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(sessions()).toHaveLength(1);
+    });
+    field().focus();
+    release();
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    reset().focus();
+
+    act(() => {
+      turnstile().solve();
+    });
+    await ready();
+    expect(reset()).toHaveFocus();
+  });
+
   // C4: a language switched while the resume was on its way goes out with
   // the check's token, never with neither token nor cookie, which the
   // server would refuse and the edge would count (SR-01).
