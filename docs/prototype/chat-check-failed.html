@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat: the anti-bot check failed · Balcão prototype</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="stage chat">
+  <section class="counter" aria-label="Conversa">
+    <header class="counter-head">
+      <a class="back" id="back" href="landing.html"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M14 8H2.5M7 3.5L2.5 8 7 12.5"/></svg> Balcão</a>
+      <nav class="langs counter-langs" id="counter-langs" aria-label="Idioma">
+        <span class="lang" aria-current="true">PT</span>
+        <button class="lang" type="button">EN</button>
+        <button class="lang" type="button">ES</button>
+      </nav>
+      <span class="presence" id="presence" data-presence="online" data-arrives="M2">
+        <svg class="cross" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 0h4v4h4v4H8v4H4V8H0V4h4z"/></svg>
+        farmacêutico online
+      </span>
+    </header>
+
+    <ol class="thread" id="thread">
+    </ol>
+
+    <div class="counter-foot">
+    <a class="summary" id="glass-summary" href="#glass">
+      <span class="summary-figures">0 eventos</span>
+      <span class="summary-open"><span class="visually-hidden">abrir a caixa de vidro</span></span>
+    </a>
+
+    <form class="composer" id="composer">
+      <div class="check-place" id="check-place" data-check="failed">
+        <div class="composer-row" inert>
+          <label class="visually-hidden" for="message">Mensagem</label>
+          <textarea id="message" rows="1" placeholder="escreva aqui…" autocomplete="off"></textarea>
+          <button class="send" type="button">Enviar <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11.5M9 3.5L13.5 8 9 12.5"/></svg></button>
+        </div>
+        <p class="suggest" inert>
+          <span class="suggest-label">Sugestões:</span>
+          <button class="suggestion" type="button">reservar</button>
+          <button class="suggestion" type="button">agendar</button>
+          <button class="suggestion" type="button">falar com o farmacêutico</button>
+        </p>
+        <div class="check check-failed" id="check">
+          <p>A verificação anti-bot não passou. Um bloqueador de conteúdo pode impedir a verificação.</p>
+          <a class="suggestion check-retry" id="check-retry" href="chat-check.html">tentar de novo</a>
+        </div>
+      </div>
+      <p class="turnstile" id="turnstile-notice">Verificação anti-bot: a Cloudflare faz a checagem e vê o seu IP.</p>
+    </form>
+    </div>
+  </section>
+
+  <section class="glass" id="glass" aria-labelledby="glass-title">
+    <header class="glass-head">
+      <h2 id="glass-title">Caixa de vidro</h2>
+      <nav class="langs" id="langs" aria-label="Idioma">
+        <span class="lang" aria-current="true">PT</span>
+        <button class="lang" type="button">EN</button>
+        <button class="lang" type="button">ES</button>
+      </nav>
+      <span class="mode" id="mode" data-mode="normal" data-arrives="PR-16">normal</span>
+      <a class="glass-close" id="glass-close" href="chat-check-failed.html">fechar</a>
+    </header>
+    <p class="glass-empty" id="glass-empty">Nenhum evento ainda. Cada chamada ao modelo e a cada ferramenta aparece aqui, com a hora, a duração e o custo.</p>
+    <dl class="totals" id="totals"></dl>
+    <div class="glass-actions" id="glass-actions">
+      <button class="tool-button" id="reset" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 6.2A5.25 5.25 0 1 1 2.75 8M3 2.5v3.75h3.75"/></svg> reiniciar</button>
+      <button class="tool-button" id="delete" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M6.25 4.25v-1.5h3.5v1.5M4 4.75l.65 8.5h6.7l.65-8.5M6.75 7.25v3.5M9.25 7.25v3.5"/></svg> apagar dados</button>
+    </div>
+  </section>
+</main>
+
+<aside class="notes" lang="en">
+  <h2>Notes</h2>
+  <ul>
+    <li>State: the check gave no token, or the server did not accept it. The words are today's stamp's, without "e sem ela a conversa não abre", which the panel in the field's place says by itself, and which made six lines at 320 px, more than the panel holds; they move into the panel, and "tentar de novo" runs the check again (the link leads to the running state).</li>
+    <li>A screen reader hears the refusal from the composer's own status. Below 52rem the glass box's drawer closes when the check fails, and does not open on a refusal.</li>
+    <li>A browser Cloudflare does not support gets today's other line in the panel, "Este navegador não consegue fazer a verificação anti-bot…", and no button.</li>
+    <li>The thread is empty: nothing can be sent until the check passes, so the greeting and its openers leave, and the panel is the page's one word (the greeting's "ou começar por uma destas" would point at nothing).</li>
+    <li>The check runs on a first visit only: a browser that opened a session before asks for one without a token first, and meets the check only when the server refuses it (its cookie lapsed or was deleted). A returning visitor sees the field at once.</li>
+    <li>The panel stands over the field and the suggestions, which keep their room underneath, hidden and inert: the composer's height is the same in every state of the check, at every width and in every language, so nothing around it moves when the field comes back.</li>
+    <li>The anti-bot line under the composer stays as it is, in every state.</li>
+    <li>The greeting and the openers show while the check runs: they are fixed text. An opener pressed meanwhile goes into the thread with "pensando…" and is sent when the check passes. A page the landing's opener brought shows neither: the visitor chose one already, which goes once the check passes.</li>
+  </ul>
+</aside>
+</body>
+</html>
