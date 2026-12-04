@@ -218,7 +218,6 @@ export function Thread({
   onOpener,
   onRetry,
   early,
-  holding,
 }: {
   state: State;
   offline: boolean;
@@ -233,10 +232,6 @@ export function Thread({
   // the composer's panel is the page's one word
   // (docs/prototype/chat-check*.html).
   early: boolean;
-  // The anti-bot check runs, and holds what the visitor sent until it
-  // passes: it is taken, and "pensando…" says so (the review of pull request
-  // #79, C6).
-  holding: boolean;
 }) {
   const { t } = useTranslation();
   const list = useRef<HTMLOListElement>(null);
@@ -246,9 +241,11 @@ export function Thread({
     state.challenged === null &&
     state.deleted === null &&
     entries.length === 0;
+  // A message on its way is taken: "pensando…" says so from the press, the
+  // anti-bot check that may hold it included, through its 202 to the reply,
+  // one line all along (the reviews of pull request #79, C6 and R2).
   const waiting =
-    awaiting(state) ||
-    (holding && state.own.some((entry) => entry.status === "sending"));
+    awaiting(state) || state.own.some((entry) => entry.status === "sending");
   // The tab's cross dims with the one beside "pensando…" (design §10).
   useTabLamp(waiting);
 

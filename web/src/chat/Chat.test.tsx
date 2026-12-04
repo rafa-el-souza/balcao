@@ -2359,6 +2359,42 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     expect(within(thread()).getByText(pt.thinking)).toBeInTheDocument();
   });
 
+  // R2 (the fix review): "pensando…" stays, one line, from the opener
+  // through the check, the session and the message's 202, never unmounted
+  // between them to fade in and be announced again.
+  it("R2 keeps one 'pensando…' from the opener through the session to the message's 202", async () => {
+    turnstile().answer = "hold";
+    const release = holdFirst("/api/messages");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    fireEvent.click(
+      within(thread()).getByRole("button", { name: openers.stock_pt.text }),
+    );
+    const thinking = within(thread()).getByText(pt.thinking).closest("li");
+
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(server.sent()).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(place()).not.toHaveAttribute("data-check");
+    });
+    expect(within(thread()).getByText(pt.thinking).closest("li")).toBe(
+      thinking,
+    );
+    release();
+    await waitFor(() => {
+      expect(server.polls().length).toBeGreaterThan(0);
+    });
+    expect(within(thread()).getByText(pt.thinking).closest("li")).toBe(
+      thinking,
+    );
+  });
+
   // C7: a screen reader hears that the check runs, as the drawing's note
   // says, through the panel's status.
   it("C7 says the check runs as a status", async () => {
