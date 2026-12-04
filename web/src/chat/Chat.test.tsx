@@ -2292,6 +2292,26 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     };
   }
 
+  // C1: the greeting and its openers stay from the check to the
+  // conversation's first answer, with no gap where they unmount and come
+  // back, faded in and announced again.
+  it("C1 keeps the greeting and its openers from the check through the conversation's first answer", async () => {
+    const release = holdFirst("/api/conversations/current");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(server.polls()).toHaveLength(1);
+    });
+
+    expect(place()).not.toHaveAttribute("data-check");
+    expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
+    expect(within(thread()).getAllByRole("button")).toHaveLength(
+      Object.keys(openers).length,
+    );
+    release();
+    await act(() => Promise.resolve());
+    expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
+  });
+
   // C4: a language switched while the resume was on its way goes out with
   // the check's token, never with neither token nor cookie, which the
   // server would refuse and the edge would count (SR-01).

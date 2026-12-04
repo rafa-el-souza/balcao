@@ -123,14 +123,22 @@ export function useConversation(challenge: Challenge) {
   const resumeFirst = useRef(false);
   // A session that needs the check is on its way: the field waits for it.
   const [checking, setChecking] = useState(false);
+  // The page greets before its conversation answers: a first visit's, and
+  // one whose resume was refused, has none to show (the review of pull
+  // request #79, C1: tied to the check, the greeting went between the
+  // session and the conversation's answer).
+  const [fresh, setFresh] = useState(false);
   useLayoutEffect(() => {
     const returning = hasRecentSession();
     resumeFirst.current = returning;
     // A value the server's HTML cannot know, read once as the page hydrates
     // (react.dev, "Displaying different content on the server and the
     // client"), before the browser paints.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's own mark, which the server's HTML cannot know
-    if (!returning) setChecking(true);
+    if (!returning) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's own mark, which the server's HTML cannot know
+      setChecking(true);
+      setFresh(true);
+    }
   }, []);
   const phase = useSyncExternalStore(
     challenge.subscribe,
@@ -221,8 +229,10 @@ export function useConversation(challenge: Challenge) {
             });
           } else if (opened.kind === "challenge") {
             forgetSession();
-            if (resume) cookieGone.current = true;
-            else {
+            if (resume) {
+              cookieGone.current = true;
+              setFresh(true);
+            } else {
               refusedCheck.current = true;
               dispatch({
                 type: "challenged",
@@ -578,6 +588,8 @@ export function useConversation(challenge: Challenge) {
   return {
     state,
     check,
+    // Greet before the conversation answers (Thread.tsx).
+    early: fresh && state.phase === "loading",
     offline,
     refused,
     send,

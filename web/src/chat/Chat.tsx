@@ -47,6 +47,7 @@ export function Chat() {
   const {
     state,
     check,
+    early,
     offline,
     refused,
     send,
@@ -194,7 +195,7 @@ export function Chat() {
             covered={covered}
             onOpener={sendOpener}
             onRetry={retry}
-            early={check !== null && state.phase === "loading"}
+            early={early}
           />
 
           <div className={styles.counterFoot} ref={foot}>

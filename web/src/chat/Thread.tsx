@@ -226,9 +226,10 @@ export function Thread({
   covered: () => number;
   onOpener: (key: keyof typeof openers) => void;
   onRetry: (clientId: string, content: Content) => void;
-  // A first visit greets before the conversation answers, while the anti-bot
-  // check runs (Chat.tsx), the openers waiting with it; once the check failed
-  // nothing can be sent, and the composer's panel is the page's one word
+  // A first visit greets before the conversation answers, from the anti-bot
+  // check to the conversation's first answer (useConversation.ts), the
+  // openers waiting with it; once the check failed nothing can be sent, and
+  // the composer's panel is the page's one word
   // (docs/prototype/chat-check*.html).
   early: boolean;
 }) {
