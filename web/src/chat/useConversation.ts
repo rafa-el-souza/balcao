@@ -128,7 +128,17 @@ export function useConversation(challenge: Challenge) {
   // request #79, C1: tied to the check, the greeting went between the
   // session and the conversation's answer).
   const [fresh, setFresh] = useState(false);
+  // The opener the address brought (?say=), until a session opens for it.
+  const say = useRef<OpenerKey | null>(null);
+  // The opener the address brought (?say=), taken off it once, as the page
+  // hydrates: a page that came with one greets with no openers of its own,
+  // since the visitor chose one already (the review of pull request #79, V1).
+  const tookSay = useRef(false);
   useLayoutEffect(() => {
+    if (!tookSay.current) {
+      tookSay.current = true;
+      say.current = takeSay();
+    }
     const returning = hasRecentSession();
     resumeFirst.current = returning;
     // A value the server's HTML cannot know, read once as the page hydrates
@@ -137,7 +147,7 @@ export function useConversation(challenge: Challenge) {
     if (!returning) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's own mark, which the server's HTML cannot know
       setChecking(true);
-      setFresh(true);
+      setFresh(say.current === null);
     }
   }, []);
   const phase = useSyncExternalStore(
@@ -181,8 +191,6 @@ export function useConversation(challenge: Challenge) {
   // any session (C3), until a session opens.
   const sessions = useRef<Promise<unknown>>(Promise.resolve());
   const minting = useRef<Promise<Outcome<Session>> | null>(null);
-  // The opener the address brought (?say=), until a session opens for it.
-  const say = useRef<OpenerKey | null>(null);
   const refusedCheck = useRef(false);
   // The resume was refused: the page has no cookie, and a session that names
   // the language alone would go out with neither token nor cookie, which the
@@ -231,7 +239,7 @@ export function useConversation(challenge: Challenge) {
             forgetSession();
             if (resume) {
               cookieGone.current = true;
-              setFresh(true);
+              setFresh(say.current === null);
             } else {
               refusedCheck.current = true;
               dispatch({
@@ -552,7 +560,6 @@ export function useConversation(challenge: Challenge) {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    say.current = takeSay();
     void open();
   }, [open]);
 

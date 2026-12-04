@@ -2312,6 +2312,29 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
   });
 
+  // V1: a page the landing's opener brought greets with no openers of its
+  // own while the check runs, since the visitor already chose one, which
+  // goes once the check passes.
+  it("V1 offers no greeting and openers while the check runs for an opener the address brought", async () => {
+    window.history.replaceState(null, "", "/chat?say=stock_pt");
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+
+    expect(within(thread()).queryByText(pt.greeting)).toBeNull();
+    expect(within(thread()).queryAllByRole("button")).toEqual([]);
+
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(server.sent()).toHaveLength(1);
+    });
+    expect(server.sent()[0]?.body).toMatchObject({ say: "stock_pt" });
+  });
+
   // C4: a language switched while the resume was on its way goes out with
   // the check's token, never with neither token nor cookie, which the
   // server would refuse and the edge would count (SR-01).
