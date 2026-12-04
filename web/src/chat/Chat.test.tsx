@@ -2292,6 +2292,50 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     };
   }
 
+  // C4: a language switched while the resume was on its way goes out with
+  // the check's token, never with neither token nor cookie, which the
+  // server would refuse and the edge would count (SR-01).
+  it("C4 sends no session without a token or a cookie behind a refused resume", async () => {
+    markSession();
+    turnstile().answer = "hold";
+    const minted = server.defaults.session;
+    server.defaults.session = (body) =>
+      (body as { turnstile_token?: string }).turnstile_token
+        ? typeof minted === "function"
+          ? minted(body)
+          : minted
+        : { status: 403, body: { error: "challenge" } };
+    const release = holdFirst("/api/session");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(sessions()).toHaveLength(1);
+    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /^EN English$/ })[0] as HTMLElement,
+    );
+    release();
+
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(sessions().map((request) => request.body)).toEqual([
+      { language: "pt-BR" },
+    ]);
+    expect(place()).toHaveAttribute("data-check", "running");
+
+    act(() => {
+      turnstile().solve();
+    });
+    expect(
+      await screen.findByRole("textbox", { name: en.chat.composer.label }),
+    ).toBeInTheDocument();
+    expect(sessions().map((request) => request.body)).toEqual([
+      { language: "pt-BR" },
+      { language: "en", turnstile_token: DUMMY_TOKEN },
+    ]);
+  });
+
   // C2: a check run after a refusal, for an opener the visitor pressed,
   // shows Cloudflare's box when it asks for a tick, not the refusal.
   it("C2 shows Cloudflare's box when a check after a refusal asks for a tick", async () => {

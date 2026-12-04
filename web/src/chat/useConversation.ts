@@ -176,6 +176,11 @@ export function useConversation(challenge: Challenge) {
   // The opener the address brought (?say=), until a session opens for it.
   const say = useRef<OpenerKey | null>(null);
   const refusedCheck = useRef(false);
+  // The resume was refused: the page has no cookie, and a session that names
+  // the language alone would go out with neither token nor cookie, which the
+  // server refuses and the edge counts (SR-01); the check's session names it
+  // instead (the review of pull request #79, C4).
+  const cookieGone = useRef(false);
   //
   // A browser back within its cookie's life first resumes: a session without
   // a token whose refusal only means the cookie did not come back, so the
@@ -193,7 +198,8 @@ export function useConversation(challenge: Challenge) {
         async (): Promise<Outcome<Session>> => {
           // A switch of language queued before the refusal came asks
           // nothing either (the fix review of #53, R3).
-          if (!mint && refusedCheck.current) return { kind: "challenge" };
+          if (!mint && (refusedCheck.current || cookieGone.current))
+            return { kind: "challenge" };
           const token = mint ? await challenge.token() : null;
           if (mint && token === null && refusedCheck.current) {
             dispatch({
@@ -205,6 +211,7 @@ export function useConversation(challenge: Challenge) {
           const opened = await api.session(locale, token);
           if (opened.kind === "ok") {
             refusedCheck.current = false;
+            cookieGone.current = false;
             markSession();
             dispatch({
               type: "session",
@@ -214,7 +221,8 @@ export function useConversation(challenge: Challenge) {
             });
           } else if (opened.kind === "challenge") {
             forgetSession();
-            if (!resume) {
+            if (resume) cookieGone.current = true;
+            else {
               refusedCheck.current = true;
               dispatch({
                 type: "challenged",
