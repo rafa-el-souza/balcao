@@ -111,6 +111,7 @@ export function Composer({
   // in it and has not moved elsewhere, with the focus; a composition the
   // check cut off ends with it (the review of pull request #79, C5).
   const hadFocus = useRef(false);
+  const placeRef = useRef<HTMLDivElement>(null);
   const placeField = useCallback((element: HTMLTextAreaElement | null) => {
     if (element === null && document.activeElement === field.current)
       hadFocus.current = true;
@@ -122,8 +123,16 @@ export function Composer({
       composing.current = false;
       return;
     }
+    // The focus the check drew into its own panel (a tick in Cloudflare's
+    // box) is not the visitor's move elsewhere (the fix review of pull
+    // request #79, R4).
     const active = document.activeElement;
-    if (hadFocus.current && (active === null || active === document.body))
+    if (
+      hadFocus.current &&
+      (active === null ||
+        active === document.body ||
+        placeRef.current?.contains(active))
+    )
       field.current?.focus();
     hadFocus.current = false;
   }, [held]);
@@ -137,6 +146,7 @@ export function Composer({
       }}
     >
       <div
+        ref={placeRef}
         className={styles.place}
         data-place=""
         {...(check !== null ? { "data-check": check } : {})}

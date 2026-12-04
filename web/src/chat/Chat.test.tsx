@@ -2400,6 +2400,36 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     expect(field()).toHaveFocus();
   });
 
+  // R4 (the fix review): a tick in Cloudflare's box is the check's own
+  // focus, not the visitor's move elsewhere.
+  it("R4 gives the field back its focus after a tick in Cloudflare's box", async () => {
+    markSession();
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    const release = holdFirst("/api/session");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(sessions()).toHaveLength(1);
+    });
+    field().focus();
+    release();
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    act(() => {
+      turnstile().interactive();
+    });
+    const box = document.createElement("button");
+    turnstile().rendered[0]?.container.append(box);
+    box.focus();
+
+    act(() => {
+      turnstile().solve();
+    });
+    await ready();
+    expect(field()).toHaveFocus();
+  });
+
   it("C5 leaves the focus where the visitor moved it during the check", async () => {
     markSession();
     turnstile().answer = "hold";
