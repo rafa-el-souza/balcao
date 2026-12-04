@@ -37,11 +37,14 @@ const sizesItself = () =>
 export function Composer({
   onSend,
   check = null,
+  checkSay = "",
   panel,
   children,
 }: {
   onSend: (text: string) => void;
   check?: Check;
+  // What a screen reader hears of the check (Chat.tsx).
+  checkSay?: string;
   panel?: ReactNode;
   children?: ReactNode;
 }) {
@@ -221,6 +224,9 @@ export function Composer({
       </div>
       <p className={parts.visuallyHidden} role="status">
         {announced}
+      </p>
+      <p className={parts.visuallyHidden} role="status" data-check-status="">
+        {checkSay}
       </p>
       {children}
     </form>

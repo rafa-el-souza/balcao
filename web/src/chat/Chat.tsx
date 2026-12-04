@@ -58,6 +58,24 @@ export function Chat() {
     retryChallenge,
     changeLanguage,
   } = useConversation(challenge);
+  // What a screen reader hears of the check, in the composer's status, which
+  // the drawer never hides (Composer.tsx): that it runs, once it runs in the
+  // browser, so the server's HTML leaves it empty and the words come as a
+  // change; that it asks for a tick; that it failed (the reviews of pull
+  // request #79, C7, R1 and R5).
+  const refusal = t(
+    state.challenged === "unsupported"
+      ? "chat.challengeUnsupported"
+      : "chat.challenge",
+  );
+  const checkSay =
+    check === "running" && checkRuns
+      ? t("chat.checking")
+      : check === "asking"
+        ? t("chat.checkTick")
+        : check === "failed"
+          ? refusal
+          : "";
   const glass = glassOf(state);
   const summary = useSummary(glass);
   const line = useTurnLine();
@@ -268,6 +286,7 @@ export function Chat() {
                 void send({ text }, text);
               }}
               check={check}
+              checkSay={checkSay}
               panel={
                 // Over the sheet and the suggestions while the check asks
                 // for a tick or failed. Cloudflare's box is drawn in it from
@@ -275,32 +294,9 @@ export function Chat() {
                 // are a status, heard when they change.
                 <div className={styles.panel}>
                   <div className={styles.widget} ref={placeWidget} />
-                  <div className={styles.checkSay} role="status">
-                    {/* The sheet says it where the field will be; a screen
-                        reader hears it here, once the check runs in the
-                        browser: the server's HTML leaves it empty, so the
-                        words come as a change (the reviews of pull request
-                        #79, C7 and R1). */}
-                    {check === "running" && checkRuns && (
-                      <span className={parts.visuallyHidden}>
-                        {t("chat.checking")}
-                      </span>
-                    )}
-                    {check === "asking" && (
-                      <span className={parts.visuallyHidden}>
-                        {t("chat.checkTick")}
-                      </span>
-                    )}
-                    {check === "failed" && (
-                      <p>
-                        {t(
-                          state.challenged === "unsupported"
-                            ? "chat.challengeUnsupported"
-                            : "chat.challenge",
-                        )}
-                      </p>
-                    )}
-                  </div>
+                  {check === "failed" && (
+                    <p className={styles.checkSay}>{refusal}</p>
+                  )}
                   {/* The refusal's retry, never a running check's (the fix
                       review of pull request #79, R3). */}
                   {check === "failed" && state.challenged === "refused" && (

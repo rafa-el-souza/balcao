@@ -56,6 +56,9 @@ const ready = () =>
 // them while it asks for a tick or failed (docs/prototype/chat-check*.html).
 const place = () => document.querySelector("[data-place]") as HTMLElement;
 const reset = () => screen.getByRole("button", { name: pt.glass.reset });
+// What a screen reader hears of the check (Composer.tsx).
+const checkStatus = () =>
+  document.querySelector("[data-check-status]") as HTMLElement;
 
 function type(text: string) {
   fireEvent.change(field(), { target: { value: text } });
@@ -302,7 +305,7 @@ describe("SR-39 FR-18 the anti-bot check", () => {
       turnstile().fail();
     });
 
-    await screen.findByText(en.chat.challenge);
+    await within(place()).findByText(en.chat.challenge);
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(server.requests).toHaveLength(1);
   });
@@ -544,7 +547,7 @@ describe("SR-39 FR-18 the check in the composer's place", () => {
     expect(place()).toHaveAttribute("data-check", "asking");
     const box = turnstile().rendered[0]?.container ?? null;
     expect(place()).toContainElement(box);
-    expect(within(place()).getByRole("status")).toHaveTextContent(pt.checkTick);
+    expect(checkStatus()).toHaveTextContent(pt.checkTick);
     // What the box covers keeps its room, and takes nothing.
     for (const covered of place().querySelectorAll(":scope > [inert]"))
       expect(covered).not.toContainElement(box);
@@ -555,7 +558,7 @@ describe("SR-39 FR-18 the check in the composer's place", () => {
     });
     await ready();
     expect(place()).not.toHaveAttribute("data-check");
-    expect(within(place()).getByRole("status")).toBeEmptyDOMElement();
+    expect(checkStatus()).toBeEmptyDOMElement();
     expect(field()).toBeInTheDocument();
   });
 
@@ -574,7 +577,7 @@ describe("SR-39 FR-18 the check in the composer's place", () => {
     await waitFor(() => {
       expect(place()).toHaveAttribute("data-check", "failed");
     });
-    expect(within(place()).getByRole("status")).toHaveTextContent(pt.challenge);
+    expect(checkStatus()).toHaveTextContent(pt.challenge);
   });
 });
 
@@ -727,7 +730,7 @@ describe("FR-18 the composer", () => {
     const announced = () =>
       screen
         .getAllByRole("status")
-        .filter((status) => !place().contains(status));
+        .filter((status) => !status.hasAttribute("data-check-status"));
     type("a".repeat(801));
     expect(field()).toHaveAccessibleDescription("801 de 1.000");
     expect(announced()).toHaveLength(1);
@@ -2403,7 +2406,7 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
       expect(turnstile().rendered).toHaveLength(1);
     });
 
-    expect(within(place()).getByRole("status")).toHaveTextContent(pt.checking);
+    expect(checkStatus()).toHaveTextContent(pt.checking);
   });
 
   // C5: the field a check takes from under the visitor comes back with the

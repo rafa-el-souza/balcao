@@ -218,3 +218,39 @@ test("FR-18 SR-39 a browser back within its cookie's life opens with the field a
   expect(sessions).toEqual([{ language: "pt-BR" }]);
   expect(cloudflare).toEqual([]);
 });
+
+// The fix review of pull request #79, R5: at 390 px a check that starts
+// under the open drawer is still heard, its status outside the panel the
+// drawer hides.
+test("FR-18 SR-39 at 390 px a check that starts under the open drawer is a status", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript((mark) => {
+    localStorage.setItem(mark, String(Date.now()));
+  }, SESSION_MARK);
+  await standIn(page);
+  await page.route(SCRIPT_SRC, (route) =>
+    route.fulfill({ contentType: "text/javascript", body: TURNSTILE }),
+  );
+  await page.route("**/api/messages", (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "session" }),
+    }),
+  );
+  await page.goto(`${served.origin}/chat`);
+  await page.locator("textarea").waitFor();
+  await page.locator('button[aria-controls="glass"]').click();
+  await page.getByRole("button", { name: "reiniciar" }).click();
+  await page.locator('[data-check="running"]').waitFor();
+  await page.waitForFunction(() => "__widget" in window);
+
+  await expect(page.locator("main")).toHaveAttribute("data-drawer", "");
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "verificando se você é uma pessoa…" }),
+  ).toHaveCount(1);
+});
