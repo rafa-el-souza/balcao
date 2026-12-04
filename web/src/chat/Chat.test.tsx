@@ -2480,6 +2480,38 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     expect(html).not.toContain(pt.greeting);
   });
 
+  // R6 (the fix review): a message that goes through proves a cookie, as it
+  // drops a refusal of the check: the switch names the language again.
+  it("R6 names the language again once a message went through after a refused resume and check", async () => {
+    markSession();
+    turnstile().answer = "hold";
+    server.answers.session.push(
+      { status: 403, body: { error: "challenge" } },
+      { status: 403, body: { error: "challenge" } },
+    );
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    fireEvent.click(
+      within(thread()).getByRole("button", { name: openers.stock_pt.text }),
+    );
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(server.sent()).toHaveLength(1);
+    });
+    await ready();
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /^EN English$/ })[0] as HTMLElement,
+    );
+    await waitFor(() => {
+      expect(sessions().at(-1)?.body).toEqual({ language: "en" });
+    });
+  });
+
   // C4: a language switched while the resume was on its way goes out with
   // the check's token, never with neither token nor cookie, which the
   // server would refuse and the edge would count (SR-01).

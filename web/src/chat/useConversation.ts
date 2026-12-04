@@ -278,6 +278,7 @@ export function useConversation(challenge: Challenge) {
       // a session stands now (the fix review of pull request #53, R1).
       if (answer.kind === "ok") {
         refusedCheck.current = false;
+        cookieGone.current = false;
         dispatch({ type: "snapshot", answer: answer.value });
       }
       if (!loaded.current) {
@@ -428,6 +429,7 @@ export function useConversation(challenge: Challenge) {
       const at = new Date(serverNow()).toISOString();
       if (outcome.kind === "ok") {
         refusedCheck.current = false;
+        cookieGone.current = false;
         // A page whose first session failed, or met the edge's limit, has not
         // asked for its conversation: the message's session lets it, and the
         // conversation's answer sets the conversation the page follows (the
