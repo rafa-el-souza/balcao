@@ -1,6 +1,7 @@
 // Cloudflare Turnstile, the check before the server mints a visitor identity
 // (design FR-18, threat model SR-39, ADR-0012). The chat draws the widget
-// under the composer and hands its token to the session that may mint one
+// in the composer's place, says there what the check is doing (its phase,
+// below), and hands its token to the session that may mint one
 // (useConversation.ts); the server asks Cloudflare whether the token is good
 // (app/models/turnstile.rb). What it does follows Cloudflare's docs as read on
 // 2026-11-20 ("Embed the widget", "Widget configurations", "Client-side
@@ -83,9 +84,18 @@ export function siteKeyFor(hostname: string): string {
     : TEST_SITE_KEY;
 }
 
+// What the check is doing, for the page to show in the composer's place
+// (docs/prototype/chat-check.html, chat-check-tick.html): nothing; running,
+// from the ask, Cloudflare's script loading included, until the widget
+// answers; or asking the visitor to tick Cloudflare's box.
+export type CheckPhase = "idle" | "running" | "asking";
+
 export interface Challenge {
   // A token for one session, or null when the check gave none.
   token(): Promise<string | null>;
+  readonly phase: CheckPhase;
+  // Called whenever the phase changes; returns the way to stop.
+  subscribe: (listener: () => void) => () => void;
   // Cloudflare said this browser cannot run the check: no try will pass.
   readonly unsupported: boolean;
   // Where the widget is drawn, as React gives it to a callback ref.
@@ -108,6 +118,14 @@ export function createChallenge(language: () => string): Challenge {
   let running = false;
   let unsupported = false;
   const waiters: Waiter[] = [];
+  let phase: CheckPhase = "idle";
+  const listeners = new Set<() => void>();
+
+  function show(next: CheckPhase) {
+    if (phase === next) return;
+    phase = next;
+    for (const listener of [...listeners]) listener();
+  }
 
   // Cloudflare's script, once: an element that failed, or that loaded and
   // left no Turnstile (a content blocker's stub, a script that threw as it
@@ -153,6 +171,7 @@ export function createChallenge(language: () => string): Challenge {
   // The challenge's answer: to the first who waits, else held.
   function answer(token: string | null) {
     running = false;
+    show("idle");
     const waiter = waiters.shift();
     if (waiter) waiter(token);
     else if (token !== null) held = token;
@@ -166,7 +185,7 @@ export function createChallenge(language: () => string): Challenge {
   function next(api: TurnstileApi) {
     if (waiters.length === 0 || running || widget === null) return;
     running = true;
-    drawnIn?.removeAttribute("data-asking");
+    show("running");
     try {
       if (language().toLowerCase() === drawnLanguage) {
         api.reset(widget);
@@ -180,6 +199,7 @@ export function createChallenge(language: () => string): Challenge {
       // Below: nobody is left waiting.
     }
     running = false;
+    show("idle");
     for (const waiter of waiters.splice(0)) waiter(null);
   }
 
@@ -234,13 +254,13 @@ export function createChallenge(language: () => string): Challenge {
       "unsupported-callback": () => {
         unsupported = true;
         running = false;
+        show("idle");
         for (const waiter of waiters.splice(0)) waiter(null);
       },
-      // The widget takes no room until it asks for a tick, but its element
-      // is never empty once drawn: the page spaces it by this mark, which
-      // stays while the widget shows the tick's result.
+      // The widget takes no room until it asks for a tick: the page then
+      // shows Cloudflare's box in the composer's place, until it answers.
       "before-interactive-callback": () => {
-        element.setAttribute("data-asking", "");
+        show("asking");
       },
     });
   }
@@ -252,9 +272,13 @@ export function createChallenge(language: () => string): Challenge {
       return ready;
     }
     if (unsupported) return null;
+    show("running");
     const api = window.turnstile ?? (await load());
     const element = container;
-    if (!api || !element) return null;
+    if (!api || !element) {
+      if (!running) show("idle");
+      return null;
+    }
     return new Promise((resolve) => {
       waiters.push(resolve);
       if (widget !== null) {
@@ -265,6 +289,7 @@ export function createChallenge(language: () => string): Challenge {
       running = true;
       if (draw(api, element)) return;
       running = false;
+      show("idle");
       const waiting = waiters.indexOf(resolve);
       if (waiting >= 0) waiters.splice(waiting, 1);
       resolve(null);
@@ -273,6 +298,15 @@ export function createChallenge(language: () => string): Challenge {
 
   return {
     token,
+    get phase() {
+      return phase;
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     get unsupported() {
       return unsupported;
     },

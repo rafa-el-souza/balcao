@@ -217,7 +217,7 @@ export function Thread({
   covered,
   onOpener,
   onRetry,
-  onRetryChallenge,
+  early,
 }: {
   state: State;
   offline: boolean;
@@ -226,14 +226,26 @@ export function Thread({
   covered: () => number;
   onOpener: (key: keyof typeof openers) => void;
   onRetry: (clientId: string, content: Content) => void;
-  onRetryChallenge: () => void;
+  // A first visit greets before the conversation answers, from the anti-bot
+  // check to the conversation's first answer (useConversation.ts), the
+  // openers waiting with it; once the check failed nothing can be sent, and
+  // the composer's panel is the page's one word
+  // (docs/prototype/chat-check*.html).
+  early: boolean;
 }) {
   const { t } = useTranslation();
   const list = useRef<HTMLOListElement>(null);
   const entries = entriesOf(state);
   const firstVisit =
-    state.phase === "ready" && state.deleted === null && entries.length === 0;
-  const waiting = awaiting(state);
+    (state.phase === "ready" || early) &&
+    state.challenged === null &&
+    state.deleted === null &&
+    entries.length === 0;
+  // A message on its way is taken: "pensando…" says so from the press, the
+  // anti-bot check that may hold it included, through its 202 to the reply,
+  // one line all along (the reviews of pull request #79, C6 and R2).
+  const waiting =
+    awaiting(state) || state.own.some((entry) => entry.status === "sending");
   // The tab's cross dims with the one beside "pensando…" (design §10).
   useTabLamp(waiting);
 
@@ -267,11 +279,11 @@ export function Thread({
   // "pensando…" when it appears (review finding C1 of pull request #18), the
   // stamps of a limit or a lost connection (V2), the line a message that
   // could not be sent gains (the owner's round at the MVP close, row
-  // 18-L-notsent), and the anti-bot check's refusal (SR-39).
+  // 18-L-notsent). The anti-bot check's refusal is the composer's (SR-39).
   const unsent = entries.filter(
     (entry) => entry.status === "failed" || entry.status === "refused",
   ).length;
-  const tail = `${String(entries.length)}:${String(unsent)}:${String(waiting)}:${String(offline)}:${refused ?? ""}:${state.challenged ?? ""}`;
+  const tail = `${String(entries.length)}:${String(unsent)}:${String(waiting)}:${String(offline)}:${refused ?? ""}`;
   const revealEnd = useCallback(() => {
     reveal(list.current?.lastElementChild);
   }, [reveal]);
@@ -338,25 +350,6 @@ export function Thread({
       {offline && (
         <li className={cx(styles.msg, VOICE_CLASS.stamp)} data-voice="stamp">
           <p>{t("chat.offline")}</p>
-        </li>
-      )}
-      {state.challenged === "unsupported" && (
-        <li className={cx(styles.msg, VOICE_CLASS.stamp)} data-voice="stamp">
-          <p>{t("chat.challengeUnsupported")}</p>
-        </li>
-      )}
-      {state.challenged === "refused" && (
-        <li className={cx(styles.msg, VOICE_CLASS.stamp)} data-voice="stamp">
-          <p>{t("chat.challenge")}</p>
-          <p className={styles.failed}>
-            <button
-              type="button"
-              className={styles.retry}
-              onClick={onRetryChallenge}
-            >
-              {t("chat.challengeRetry")}
-            </button>
-          </p>
         </li>
       )}
     </ol>

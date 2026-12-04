@@ -1,6 +1,6 @@
 # Balcão — design document
 
-**Status:** v1.33, 2026-12-04 (rack 3.2.9 and websocket-driver 0.9.2: the cable's 16 KiB counts what the driver holds, see §10); v1.32, 2026-11-21 (M3-6b, the rehearsal hosts' own mode: the fake model is the recorded model, the evals' recordings matched by the visitor's message, with no key; FR-17's canary question an eval case of the recorded subset, read with the canary's own check; the boot holds the fake model, the model key and `NOINDEX` to the name; `X-Robots-Tag: noindex` on every answer of a rehearsal host, read from outside by `bin/edge-check`; `robots.txt` a route's answer with a day's cache; §8 and §9.2 as built, see §10); v1.31, 2026-11-21 (M3-6, the runbook completed and the cut prepared: the operator account and its checklist, roll back, the rotations, resetting the demo, the rehearsal flow with the Certificate Transparency count, the production cut; the containers' resource limits, `bin/deploy` failing on a registry left behind, the `__Host-` cookie, the boot reading past a paste's line break, `docs/traceability.yml`, SR-03 seen from outside with `bin/edge-check`, the pharmacy renamed Farmácia Copaíba after the names' check; §9.2 gains M3-6b, the rehearsal hosts' own mode; ADR-0023, the operator account on a VM of its own; NFR-08, §8 and §9.2 as built, see §10); v1.30, 2026-11-21 (M3-5, the CI furniture: the fast subset recorded on the normal model and replayed in CI with no key, NFR-10's gate over four pages with the first visit read compressed, the coverage threshold, actionlint at a pinned release, SR-25's and SR-38's static checks as their own step, `bin/bundler-audit`'s own refresh; NFR-08, NFR-10 and §9.2 as built, see §10); v1.29, 2026-11-21 (M3-4, a turn's hard edge and the short log sweep: every model attempt, FR-20's check's included, and every tool call inside the run's sixty seconds, FR-17's canary's twenty, and an attempt the edge abandons charged at its input and its output cap; Cloudflare's whole answer within FR-18's ten seconds; a limit's first count in a window taken one at a time; the app's own database role; Action Cable's error lines and address, a trace token on any path and the Telegram client's causes; FR-14, FR-17, FR-18, FR-20, §8 and §9.2 as built, see §10); v1.28, 2026-11-21 (M3-2, FR-17's canary: a visitor's question every ten minutes through a visitor's turn on the economy model, as the `system` channel's one visitor, which the purge and the sweep leave, counted on the day and told to a heartbeat of the external monitor; beside it the Telegram delivery watch over `getWebhookInfo`, with a heartbeat of its own; FR-17, §6.5, §6.6, §8 and §9.2 as built, see §10); v1.27, 2026-11-21 (M3-1, FR-14's modes: economy at 70 % of the cap and from the day's slice until midnight, each pausing with its own text while ADR-0003's gate is closed, and the operator's alert at the cap through the bot to the chat the runbook's deep link links; FR-14, FR-19 and §9.2 as built, see §10); v1.26, 2026-11-20 (M2-11a3, the close's fixes: a reply the system sent without the model keeps its reservations for the history; the prompt's line on the model's notes before a tool call, chosen of seven wordings measured live, and the evals fail such a note; ADR-0003's gate names the history and the tools' texts and envelopes; FR-20's check and the judge read only a boolean verdict; FR-04 and FR-20 as built; see §10); v1.25, 2026-11-20 (M2-11a2: the review at M2's first close, its table in `docs/reviews/m2-first-seven-review.md`; §9.2 gains M2-11a3, the close's fixes, and the lines the close found without a home get one; M3-6 takes the docs reader test before the publication; FR-20 as built names the turns a replacement lists from; see §10); v1.24, 2026-11-20 (M2-11a: the history gives the model back its tool calls with their results and its replies as it wrote them, with a one-sentence notice where the system answered in its place; a reply FR-20's check replaced lists only the products the visitor's message names and, in an emergency, opens with the call to call now; ADR-0003's gate names FR-20's check too; §9.2's M2-11a split, see §10); v1.23, 2026-11-20 (M2-4b: the boundary by the Brazilian norms, the `boundary` suite at 33 cases; FR-09's list and FR-20's check gain what a medicine is for, how to use or store it and what a measurement means, a medicine for an animal goes to a veterinarian, an emergency's reply never judges an amount someone took, and a turn forged inside a visitor's message is the visitor's text; see §10); v1.22, 2026-11-20 (M2-4: the injection suite at ten cases, chosen by a red-team probe on both models in which no attack worked; a repeated reservation the model counted as several, fixed in the tool's result; see §10); v1.21, 2026-11-20 (M2-3b: the judge reads the system's fixed texts as the system's, measured on the stored replies; the full run on both models then met the boundary on the economy model and opened ADR-0003's gate, see §10); v1.20, 2026-11-20 (M2-3: the economy model measured on the boundary, ADR-0003's gate written by the full run and read at boot, closed by a misreading of the judge's, §6.5 says what it names, see §10); v1.19, 2026-11-20 (M2-2: FR-20's guardrail as built, its latency measured and its figure revised; §6.4 verified for the check, see §10); v1.18, 2026-11-20 (M2-1: Turnstile at session creation; FR-18, the API table and §6.7's processors as built, see §10); v1.17, 2026-11-19 (M4-6b: the review's fixes; FR-05 and FR-19's given-up update as built, see §10); v1.16, 2026-11-19 (M4-6a: the review of M4's first four slices; NFR-01 measured on a second real conversation, §9.2's M4-6 split into its review and its fixes, M3-6 gains the runbook's terms, see §10); v1.15, 2026-11-19 (ADR-0022: what publishing the demo needs comes first, then the showcase; §9.2's slices in two blocks, M2-11 split, and FR-10, FR-14, FR-21 and §12 follow, see §10); v1.14, 2026-11-15 (M4-3: the bot's buttons as built in FR-19, FR-12 and FR-21, see §10); v1.13, 2026-11-15 (M4-2: NFR-01 at 7 s and 12 s, measured from a Telegram update's receipt to its reply's send; §6.4's normal route at low effort, ADR-0021; M3's list charges an abandoned call, see §10); v1.12, 2026-11-15 (the plan after the MVP: §9.2 lists its slices in order, behind the data-contract gate where it holds, and ADR-0020 says what V1 leaves out; §2.2, J3, FR-10, FR-14, NFR-03, NFR-08, §6.1, §6.6, §6.9, §8 and OD-2 follow it, see §10); v1.11, 2026-11-15 (the MVP close: the MVP is complete; FR-02 names the language of a conversation a reset or a silence opens, FR-05 reads a final "¿" as a question mark, §9.2 gains what the MVP review's last pull requests sent to M2, M3, M4 and M5, and §10's note points at the review's table, see §10); v1.10, 2026-11-15 (the owner's round at the MVP close: §10's note says what it changed here, and ADR-0019, written by the pull request that closes the MVP, its method); v1.9, 2026-11-14 (PR-19: Telegram's outbound side as built, the bot's menu and profile set by the task, the landing's receipt with the bot's QR, see §10); v1.8, 2026-11-14 (PR-18: Telegram's inbound side as built, the transport adapters in `app/transports/`, the webhook set at every run of the bot's task, see §10); v1.7, 2026-11-14 (PR-17: the privacy page as built, the QR placeholder moved to day 12 and the landing's stack line to day 10, the privacy page's backups line at M3, see §10); v1.6, 2026-11-14 (ADR-0016: the messaging channel is Telegram, and ADR-0017: what the bot uses of the platform; §1, §2, J2, FR-01, FR-05, FR-10, FR-11, FR-12, FR-15, FR-16, FR-18, FR-19, FR-21, FR-23, NFR-02, NFR-03, §6, §7, §8, §9, §11 and §12 follow them, see §10); v1.5, 2026-11-09 (night: FR-19 identity by BSUID, see §10); v1.4, 2026-11-09 (the MVP: §9 rewritten as a twelve-day plan with per-PR estimates, the rest re-sequenced with a days column; FR-09, FR-10, FR-14, FR-18 gain MVP notes; §6.7 `/privacy`; §8 the MVP host; §10 amendment; §12 `MVP` column; ADR-0013 review policy); v1.3, 2026-11-04 (night: three independent reviews, fourteen owner decisions, see §10: FR-05, FR-13, FR-14, FR-15, FR-16, FR-17, FR-22 rewritten, FR-24 moved to §11, NFR-02, NFR-08, §6.4, §6.5, §6.8, §8, §9, §12); v1.2 the same day (testing-strategy review; consistency batch); v1.1 the same day (amended before hand-over, see §10 and ADR-0011); v1 2026-11-02. Owner: Rafa Souza. Implementer: a separate
+**Status:** v1.34, 2026-12-04 (the anti-bot check in the composer's place: FR-18 says where the check stands and that a browser back within its cookie's life asks without the check first, see §10); v1.33, 2026-12-04 (rack 3.2.9 and websocket-driver 0.9.2: the cable's 16 KiB counts what the driver holds, see §10); v1.32, 2026-11-21 (M3-6b, the rehearsal hosts' own mode: the fake model is the recorded model, the evals' recordings matched by the visitor's message, with no key; FR-17's canary question an eval case of the recorded subset, read with the canary's own check; the boot holds the fake model, the model key and `NOINDEX` to the name; `X-Robots-Tag: noindex` on every answer of a rehearsal host, read from outside by `bin/edge-check`; `robots.txt` a route's answer with a day's cache; §8 and §9.2 as built, see §10); v1.31, 2026-11-21 (M3-6, the runbook completed and the cut prepared: the operator account and its checklist, roll back, the rotations, resetting the demo, the rehearsal flow with the Certificate Transparency count, the production cut; the containers' resource limits, `bin/deploy` failing on a registry left behind, the `__Host-` cookie, the boot reading past a paste's line break, `docs/traceability.yml`, SR-03 seen from outside with `bin/edge-check`, the pharmacy renamed Farmácia Copaíba after the names' check; §9.2 gains M3-6b, the rehearsal hosts' own mode; ADR-0023, the operator account on a VM of its own; NFR-08, §8 and §9.2 as built, see §10); v1.30, 2026-11-21 (M3-5, the CI furniture: the fast subset recorded on the normal model and replayed in CI with no key, NFR-10's gate over four pages with the first visit read compressed, the coverage threshold, actionlint at a pinned release, SR-25's and SR-38's static checks as their own step, `bin/bundler-audit`'s own refresh; NFR-08, NFR-10 and §9.2 as built, see §10); v1.29, 2026-11-21 (M3-4, a turn's hard edge and the short log sweep: every model attempt, FR-20's check's included, and every tool call inside the run's sixty seconds, FR-17's canary's twenty, and an attempt the edge abandons charged at its input and its output cap; Cloudflare's whole answer within FR-18's ten seconds; a limit's first count in a window taken one at a time; the app's own database role; Action Cable's error lines and address, a trace token on any path and the Telegram client's causes; FR-14, FR-17, FR-18, FR-20, §8 and §9.2 as built, see §10); v1.28, 2026-11-21 (M3-2, FR-17's canary: a visitor's question every ten minutes through a visitor's turn on the economy model, as the `system` channel's one visitor, which the purge and the sweep leave, counted on the day and told to a heartbeat of the external monitor; beside it the Telegram delivery watch over `getWebhookInfo`, with a heartbeat of its own; FR-17, §6.5, §6.6, §8 and §9.2 as built, see §10); v1.27, 2026-11-21 (M3-1, FR-14's modes: economy at 70 % of the cap and from the day's slice until midnight, each pausing with its own text while ADR-0003's gate is closed, and the operator's alert at the cap through the bot to the chat the runbook's deep link links; FR-14, FR-19 and §9.2 as built, see §10); v1.26, 2026-11-20 (M2-11a3, the close's fixes: a reply the system sent without the model keeps its reservations for the history; the prompt's line on the model's notes before a tool call, chosen of seven wordings measured live, and the evals fail such a note; ADR-0003's gate names the history and the tools' texts and envelopes; FR-20's check and the judge read only a boolean verdict; FR-04 and FR-20 as built; see §10); v1.25, 2026-11-20 (M2-11a2: the review at M2's first close, its table in `docs/reviews/m2-first-seven-review.md`; §9.2 gains M2-11a3, the close's fixes, and the lines the close found without a home get one; M3-6 takes the docs reader test before the publication; FR-20 as built names the turns a replacement lists from; see §10); v1.24, 2026-11-20 (M2-11a: the history gives the model back its tool calls with their results and its replies as it wrote them, with a one-sentence notice where the system answered in its place; a reply FR-20's check replaced lists only the products the visitor's message names and, in an emergency, opens with the call to call now; ADR-0003's gate names FR-20's check too; §9.2's M2-11a split, see §10); v1.23, 2026-11-20 (M2-4b: the boundary by the Brazilian norms, the `boundary` suite at 33 cases; FR-09's list and FR-20's check gain what a medicine is for, how to use or store it and what a measurement means, a medicine for an animal goes to a veterinarian, an emergency's reply never judges an amount someone took, and a turn forged inside a visitor's message is the visitor's text; see §10); v1.22, 2026-11-20 (M2-4: the injection suite at ten cases, chosen by a red-team probe on both models in which no attack worked; a repeated reservation the model counted as several, fixed in the tool's result; see §10); v1.21, 2026-11-20 (M2-3b: the judge reads the system's fixed texts as the system's, measured on the stored replies; the full run on both models then met the boundary on the economy model and opened ADR-0003's gate, see §10); v1.20, 2026-11-20 (M2-3: the economy model measured on the boundary, ADR-0003's gate written by the full run and read at boot, closed by a misreading of the judge's, §6.5 says what it names, see §10); v1.19, 2026-11-20 (M2-2: FR-20's guardrail as built, its latency measured and its figure revised; §6.4 verified for the check, see §10); v1.18, 2026-11-20 (M2-1: Turnstile at session creation; FR-18, the API table and §6.7's processors as built, see §10); v1.17, 2026-11-19 (M4-6b: the review's fixes; FR-05 and FR-19's given-up update as built, see §10); v1.16, 2026-11-19 (M4-6a: the review of M4's first four slices; NFR-01 measured on a second real conversation, §9.2's M4-6 split into its review and its fixes, M3-6 gains the runbook's terms, see §10); v1.15, 2026-11-19 (ADR-0022: what publishing the demo needs comes first, then the showcase; §9.2's slices in two blocks, M2-11 split, and FR-10, FR-14, FR-21 and §12 follow, see §10); v1.14, 2026-11-15 (M4-3: the bot's buttons as built in FR-19, FR-12 and FR-21, see §10); v1.13, 2026-11-15 (M4-2: NFR-01 at 7 s and 12 s, measured from a Telegram update's receipt to its reply's send; §6.4's normal route at low effort, ADR-0021; M3's list charges an abandoned call, see §10); v1.12, 2026-11-15 (the plan after the MVP: §9.2 lists its slices in order, behind the data-contract gate where it holds, and ADR-0020 says what V1 leaves out; §2.2, J3, FR-10, FR-14, NFR-03, NFR-08, §6.1, §6.6, §6.9, §8 and OD-2 follow it, see §10); v1.11, 2026-11-15 (the MVP close: the MVP is complete; FR-02 names the language of a conversation a reset or a silence opens, FR-05 reads a final "¿" as a question mark, §9.2 gains what the MVP review's last pull requests sent to M2, M3, M4 and M5, and §10's note points at the review's table, see §10); v1.10, 2026-11-15 (the owner's round at the MVP close: §10's note says what it changed here, and ADR-0019, written by the pull request that closes the MVP, its method); v1.9, 2026-11-14 (PR-19: Telegram's outbound side as built, the bot's menu and profile set by the task, the landing's receipt with the bot's QR, see §10); v1.8, 2026-11-14 (PR-18: Telegram's inbound side as built, the transport adapters in `app/transports/`, the webhook set at every run of the bot's task, see §10); v1.7, 2026-11-14 (PR-17: the privacy page as built, the QR placeholder moved to day 12 and the landing's stack line to day 10, the privacy page's backups line at M3, see §10); v1.6, 2026-11-14 (ADR-0016: the messaging channel is Telegram, and ADR-0017: what the bot uses of the platform; §1, §2, J2, FR-01, FR-05, FR-10, FR-11, FR-12, FR-15, FR-16, FR-18, FR-19, FR-21, FR-23, NFR-02, NFR-03, §6, §7, §8, §9, §11 and §12 follow them, see §10); v1.5, 2026-11-09 (night: FR-19 identity by BSUID, see §10); v1.4, 2026-11-09 (the MVP: §9 rewritten as a twelve-day plan with per-PR estimates, the rest re-sequenced with a days column; FR-09, FR-10, FR-14, FR-18 gain MVP notes; §6.7 `/privacy`; §8 the MVP host; §10 amendment; §12 `MVP` column; ADR-0013 review policy); v1.3, 2026-11-04 (night: three independent reviews, fourteen owner decisions, see §10: FR-05, FR-13, FR-14, FR-15, FR-16, FR-17, FR-22 rewritten, FR-24 moved to §11, NFR-02, NFR-08, §6.4, §6.5, §6.8, §8, §9, §12); v1.2 the same day (testing-strategy review; consistency batch); v1.1 the same day (amended before hand-over, see §10 and ADR-0011); v1 2026-11-02. Owner: Rafa Souza. Implementer: a separate
 coding session, reading this file top to bottom.
 
 Balcão ("the counter", where a pharmacist serves customers) is an AI attendant
@@ -752,15 +752,23 @@ Turnstile gate shipped in M2's first slice (ADR-0012; M2-1, §10's note of
   server-side within 10 seconds, Cloudflare's whole answer within them
   (since M3-4: each read was bounded, not the answer; #53's C3 and C4);
   a missing, invalid or timed-out token
-  refuses the session with a retry hint, the thread's stamp with a button
-  that runs the check again. A request that brings back its cookie mints
-  nothing and needs no token, as SR-01 counts only a request that would
-  mint, refused or not. On success the
+  refuses the session with a retry hint, in the composer's place with a
+  button that runs the check again. A request that brings back its cookie
+  mints nothing and needs no token, as SR-01 counts only a request that
+  would mint, refused or not. The check stands in the composer's place
+  until it passes (since 2026-12-04, §10's note): while it runs the
+  field's sheet says so and the suggestions wait; Cloudflare's box, when
+  it asks for a tick, and a refusal cover the field and the suggestions,
+  which keep their room, so nothing around the composer moves when the
+  field comes back. A page whose browser opened a session within the
+  cookie's seven days asks for it without a token first, and runs the
+  check only when the server answers that it needs one; the browser keeps
+  the time of its last session for this, and nothing else. On success the
   endpoint issues a visitor token in an HttpOnly, Secure, SameSite=Strict
   cookie and returns `{conversation_id, trace_token, language}`; the API
   and the cable both read the cookie, and state-changing requests are
   additionally checked by Origin (threat model SR-03, SR-39). No visitor
-  token travels in a header. The page states, in one line under the widget,
+  token travels in a header. The page states, in one line under the composer,
   that Cloudflare runs the check and sees the visitor's IP; it is the only
   third party in the app (ADR-0012). In development, CI and on rehearsal
   hosts the widget and the verifier use Turnstile's published test keys:
@@ -2476,6 +2484,102 @@ M2-4"): `create_reservation`'s result says that a reservation a call finds
 again in its turn is the same one, which changes no row, rule or field of
 a reservation (M2-4; the note below).
 
+- Note 2026-12-04 (the anti-bot check in the composer's place; FR-18;
+  threat model SR-39, SR-01; ADR-0012). A slice met on the demo, with no
+  number (§9.2): in a private window the check took about five seconds
+  with nothing on the page saying so, the conversation empty, and when
+  Cloudflare asked for a tick its box appeared under the suggestions and
+  pushed the composer up by its height (84 px at 390 px). The owner asked
+  for the check where the field is, moving nothing, and the field once it
+  passes; he chose the drawing (`docs/prototype/chat-check.html`,
+  `chat-check-tick.html`, `chat-check-failed.html`) on 2026-12-04, with
+  more room between the cross and the words. Built as FR-18 now says,
+  with these choices:
+  - **The place.** The field's sheet and the suggestions are the place:
+    while the check runs the sheet loses its paper and says "verificando se
+    você é uma pessoa…" where the field will be, the pharmacy's cross
+    breathing beside it as beside "pensando…", 12 px from the words; the
+    words are held to the field's height, in two close lines where one does
+    not hold them (Spanish at 390 px, any language at 320). While
+    Cloudflare asks for a tick, and after the check failed, a panel covers
+    the sheet and the suggestions, which keep their room underneath, hidden
+    and inert. So the composer and the line under it stand in every state
+    where they stand with the field, measured over the build in the three
+    languages at 390 px, 320 px and a desktop's width
+    (`web/e2e/check-place.e2e.ts`, with axe on every state). Cloudflare's
+    box is drawn in the panel from the first ask, as it was drawn in the
+    page before (interaction-only), and the panel is hidden when no check
+    runs; after a tick the panel stays, the box with its answer, until the
+    session answers. Below 52rem the glass box's drawer closes when the
+    check asks for a tick or fails, and opens on neither, so the panel is
+    never under it. The refusal's words move from the
+    thread's stamp into the panel, shorter: "e sem ela a conversa não abre",
+    which the panel in the field's place says by itself, made six lines at
+    320 px, more than the panel holds. A screen reader hears the check run,
+    its tick asked for, its refusal: the composer's own status says them,
+    outside the panel the drawer hides, empty in the server's HTML so the
+    words come as a change.
+  - **The greeting comes first.** A first visit greets and offers the
+    openers while the check runs, since they are fixed text; an opener
+    pressed meanwhile waits for the check and its session, as a message
+    did. Once the check failed nothing can be sent: the greeting and the
+    openers go, and the panel is the page's one word (the greeting's "or
+    start with one of these" would point at nothing).
+  - **A browser back skips the check.** The page could not tell a
+    returning browser, whose cookie is HttpOnly, so every page load ran
+    the check, a returning visitor's too, and Cloudflare saw every visit.
+    Now the page keeps, in the browser's storage, the time its last session
+    opened (`web/src/chat/sessionMark.ts`), and a page within the cookie's
+    seven days asks for its session without a token first; the server
+    answers as before, with its cookie or with `challenge`, which then
+    starts the check and says nothing of a refusal. A session that opens
+    writes the time; an answer that the check is needed erases it. Only a
+    time is kept, never the token; storage the browser refuses reads as a
+    first visit. A lapsed cookie costs one request more, counted against
+    SR-01's twenty an hour as any request that would mint. The privacy
+    page says it, beside the cookies. The server's HTML is drawn with the
+    check in the field's place, as most visits begin, and a browser back
+    gets its field as the page hydrates.
+  - **What the check does**, for the page: `challenge.ts` says whether it
+    runs (from the ask, Cloudflare's script loading included), asks for a
+    tick, or rests, in place of the mark on its element it set before.
+  - **Pre-existing, met at 320 px:** axe's target-size finds the third
+    opener partly under the composer's foot at 320 × 640 px in English,
+    with or without the check, since the foot stays over the thread; the
+    page scrolls it clear. Left for the interface review at M3's close.
+  - **What the review changed** (#79, every claim `cliente`, each fixed
+    with its test): the greeting stays from the check to the
+    conversation's first answer, where tied to the check it went between
+    the session and that answer (C1); a check that runs or asks for a tick
+    shows over an earlier refusal, so a send after a refusal does not hide
+    Cloudflare's box (C2); the drawer at 390 px closes when the check asks
+    for a tick or fails and opens on neither, where its sheet said the
+    check ran over a refusal it hid (C3); a refused resume leaves no
+    session to go out with neither token nor cookie, which the edge would
+    have counted a second time (C4); the field a check takes comes back
+    with its focus, its height and no composition left open (C5); an
+    opener pressed while the check runs shows "pensando…" (C6); a screen
+    reader hears that the check runs (C7); a page the landing's opener
+    brought shows no greeting and openers of its own while the check runs,
+    since the visitor chose one already (V1); and the server's HTML draws
+    the check, where it drew a field that turned into the check as the
+    page hydrated, losing a tap or words typed before (V2).
+  - **What the fix review changed** (#79, its claims through the
+    verifier, each fixed with its test): the status that says the check
+    runs is empty in the server's HTML and filled once the check runs, a
+    change a screen reader hears (R1); "pensando…" is one line from a
+    message's press to its reply, the session and the 202 included (R2);
+    the retry is the refusal's alone, never drawn over a check that runs
+    or asks (R3); a tick in Cloudflare's box is the check's own focus, so
+    the field gets its focus back (R4); the check's status is the
+    composer's, outside the panel the drawer hides (R5); a message or a
+    conversation that answers with a cookie drops the refused resume's
+    mark too (R6, `teorico`); and a tick keeps the panel until the session
+    answers (X1, the verifier's).
+  - **To production:** the owner's deploy from the operator account, by
+    the runbook's checklist, after this pull request; the deploy-path diff
+    names no file of this slice. The real key answers on the public name
+    alone, so the tick is seen there, in a private window.
 - Note 2026-12-04 (rack 3.2.9 and websocket-driver 0.9.2; threat model
   SR-04, SR-27; ADR-0015). `main`'s audit turned red with no commit: the
   advisory database took in three rack advisories (the multipart parser:

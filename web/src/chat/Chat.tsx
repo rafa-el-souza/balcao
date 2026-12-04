@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Cost, RateContext, useTicking, useTurnLine } from "../trace/Rows";
+import { cx } from "../ui/cx";
 import { Icon } from "../ui/Icon";
 import { LanguageSwitch } from "../ui/LanguageSwitch";
 import parts from "../ui/parts.module.css";
@@ -25,13 +26,14 @@ const WIDE = "(width >= 52rem)";
 // as the server traces them (FR-12), each cost in dollars and in reais at the
 // server's rate, and its head names the budget's mode (FR-14); at 390 px it
 // folds into one line above the composer, which opens it as a drawer over the
-// lower half. Under the composer, Cloudflare Turnstile's widget, which shows
-// itself only when the check wants the visitor, and the line that says who
-// runs the check (FR-18, threat model SR-39). Hidden until their source
-// exists: the pharmacist's presence (M2) and the "agendar" suggestion (FR-08,
-// M2); and the mode and the reais while the server names none. While a turn
-// waits the thread says "pensando…", and past twelve seconds that the answer
-// is taking longer (NFR-03, Thread.tsx).
+// lower half. Cloudflare Turnstile's check stands in the composer's place
+// until it passes (Composer.tsx): Cloudflare's box shows itself there only
+// when the check wants the visitor to tick it; under the composer, the line
+// that says who runs the check (FR-18, threat model SR-39). Hidden until
+// their source exists: the pharmacist's presence (M2) and the "agendar"
+// suggestion (FR-08, M2); and the mode and the reais while the server names
+// none. While a turn waits the thread says "pensando…", and past twelve
+// seconds that the answer is taking longer (NFR-03, Thread.tsx).
 export function Chat() {
   const { t, i18n } = useTranslation();
   // The page's one widget, drawn when the first session asks for a token.
@@ -44,6 +46,9 @@ export function Chat() {
   );
   const {
     state,
+    check,
+    checkRuns,
+    early,
     offline,
     refused,
     send,
@@ -53,12 +58,41 @@ export function Chat() {
     retryChallenge,
     changeLanguage,
   } = useConversation(challenge);
+  // What a screen reader hears of the check, in the composer's status, which
+  // the drawer never hides (Composer.tsx): that it runs, once it runs in the
+  // browser, so the server's HTML leaves it empty and the words come as a
+  // change; that it asks for a tick; that it failed (the reviews of pull
+  // request #79, C7, R1 and R5).
+  const refusal = t(
+    state.challenged === "unsupported"
+      ? "chat.challengeUnsupported"
+      : "chat.challenge",
+  );
+  const checkSay =
+    check === "running" && checkRuns
+      ? t("chat.checking")
+      : check === "asking"
+        ? t("chat.checkTick")
+        : check === "failed"
+          ? refusal
+          : "";
   const glass = glassOf(state);
   const summary = useSummary(glass);
   const line = useTurnLine();
   useTicking(glass.open.some((turn) => turn.running));
   const empty = glass.last === null && glass.leading.length === 0;
   const [drawer, setDrawer] = useState(false);
+  // The check's panel, Cloudflare's box or the refusal with its retry, is
+  // where the visitor must act, and the drawer would cover the composer's
+  // place: the drawer closes when the check asks for a tick or fails, and
+  // opens on neither (the review of pull request #79, C3). Adjusted as the
+  // page draws, as React's guide does for state that follows a value.
+  const needsVisitor = check === "asking" || check === "failed";
+  const [neededVisitor, setNeededVisitor] = useState(needsVisitor);
+  if (needsVisitor !== neededVisitor) {
+    setNeededVisitor(needsVisitor);
+    if (needsVisitor) setDrawer(false);
+  }
   const opener = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
   const rows = useRef<HTMLDivElement>(null);
@@ -123,6 +157,7 @@ export function Chat() {
   // The drawer opens over the lower half, so the conversation scrolls its
   // last entry into the upper one; closing it gives the focus back.
   const openDrawer = () => {
+    if (needsVisitor) return;
     setDrawer(true);
     window.requestAnimationFrame(() => {
       closer.current?.focus();
@@ -153,6 +188,19 @@ export function Chat() {
       wide.removeEventListener("change", onChange);
     };
   }, [drawer]);
+  // The drawer the check closed held the focus: the opener takes it, as
+  // when the visitor closes it (C3).
+  useEffect(() => {
+    const wide =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia(WIDE).matches;
+    if (
+      needsVisitor &&
+      !wide &&
+      instrument.current?.contains(document.activeElement)
+    )
+      opener.current?.focus();
+  }, [needsVisitor]);
   // Escape closes the open drawer.
   useEffect(() => {
     if (!drawer) return;
@@ -191,7 +239,7 @@ export function Chat() {
             covered={covered}
             onOpener={sendOpener}
             onRetry={retry}
-            onRetryChallenge={retryChallenge}
+            early={early}
           />
 
           <div className={styles.counterFoot} ref={foot}>
@@ -237,8 +285,32 @@ export function Chat() {
               onSend={(text) => {
                 void send({ text }, text);
               }}
+              check={check}
+              checkSay={checkSay}
+              panel={
+                // Over the sheet and the suggestions while the check asks
+                // for a tick or failed. Cloudflare's box is drawn in it from
+                // the first ask and shows itself only for a tick; the words
+                // are a status, heard when they change.
+                <div className={styles.panel}>
+                  <div className={styles.widget} ref={placeWidget} />
+                  {check === "failed" && (
+                    <p className={styles.checkSay}>{refusal}</p>
+                  )}
+                  {/* The refusal's retry, never a running check's (the fix
+                      review of pull request #79, R3). */}
+                  {check === "failed" && state.challenged === "refused" && (
+                    <button
+                      type="button"
+                      className={cx(styles.suggestion, styles.checkRetry)}
+                      onClick={retryChallenge}
+                    >
+                      {t("chat.challengeRetry")}
+                    </button>
+                  )}
+                </div>
+              }
             >
-              <div className={styles.challenge} ref={placeWidget} />
               <p className={styles.antibot}>{t("chat.antibot")}</p>
             </Composer>
           </div>
