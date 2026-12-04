@@ -4,9 +4,11 @@ module ApplicationCable
   # Action Cable takes the socket over:
   #
   # - a handshake that is not RFC 6455's (threat model SR-04): another version,
-  #   or none, which websocket-driver would read as hixie-75 or -76, whose
-  #   parser costs about 90 times the CPU per byte on the cable's one event
-  #   loop; or no key, which Action Cable would take over before refusing;
+  #   or none, which websocket-driver read as hixie-75 or -76 until 0.9.0,
+  #   whose parser cost about 90 times the CPU per byte on the cable's one
+  #   event loop (since 0.9.0 it refuses them itself unless told otherwise,
+  #   and this answer still comes first); or no key, which Action Cable would
+  #   take over before refusing;
   # - a socket past the caps (SR-40): Puma has 1,024 files on the host, each
   #   socket holds one, and about 1,000 idle sockets stopped it answering. A
   #   refusal here holds nothing, and the page's cable client tries again by
