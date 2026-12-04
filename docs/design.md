@@ -2509,13 +2509,16 @@ a reservation (M2-4; the note below).
     (`web/e2e/check-place.e2e.ts`, with axe on every state). Cloudflare's
     box is drawn in the panel from the first ask, as it was drawn in the
     page before (interaction-only), and the panel is hidden when no check
-    runs, the box a tick leaves included. A tick asked for while the
-    drawer is open at 390 px waits for it to close, as before; the sheet
-    meanwhile says the check runs. The refusal's words move from the
+    runs; after a tick the panel stays, the box with its answer, until the
+    session answers. Below 52rem the glass box's drawer closes when the
+    check asks for a tick or fails, and opens on neither, so the panel is
+    never under it. The refusal's words move from the
     thread's stamp into the panel, shorter: "e sem ela a conversa não abre",
     which the panel in the field's place says by itself, made six lines at
-    320 px, more than the panel holds. A tick asked for and a refusal are
-    heard: the panel's words are a status.
+    320 px, more than the panel holds. A screen reader hears the check run,
+    its tick asked for, its refusal: the composer's own status says them,
+    outside the panel the drawer hides, empty in the server's HTML so the
+    words come as a change.
   - **The greeting comes first.** A first visit greets and offers the
     openers while the check runs, since they are fixed text; an opener
     pressed meanwhile waits for the check and its session, as a message
@@ -2561,6 +2564,18 @@ a reservation (M2-4; the note below).
     since the visitor chose one already (V1); and the server's HTML draws
     the check, where it drew a field that turned into the check as the
     page hydrated, losing a tap or words typed before (V2).
+  - **What the fix review changed** (#79, its claims through the
+    verifier, each fixed with its test): the status that says the check
+    runs is empty in the server's HTML and filled once the check runs, a
+    change a screen reader hears (R1); "pensando…" is one line from a
+    message's press to its reply, the session and the 202 included (R2);
+    the retry is the refusal's alone, never drawn over a check that runs
+    or asks (R3); a tick in Cloudflare's box is the check's own focus, so
+    the field gets its focus back (R4); the check's status is the
+    composer's, outside the panel the drawer hides (R5); a message or a
+    conversation that answers with a cookie drops the refused resume's
+    mark too (R6, `teorico`); and a tick keeps the panel until the session
+    answers (X1, the verifier's).
   - **To production:** the owner's deploy from the operator account, by
     the runbook's checklist, after this pull request; the deploy-path diff
     names no file of this slice. The real key answers on the public name
