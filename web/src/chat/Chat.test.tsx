@@ -23,6 +23,7 @@ import { DUMMY_TOKEN, turnstile } from "../test/fakeTurnstile";
 import { renderPage } from "../test/render";
 import { LIT_ICON, tabIcon } from "../test/tabIcon";
 import { serverClock } from "./api";
+import { render as prerender } from "../entry-server";
 import { Chat } from "./Chat";
 import { hasRecentSession, markSession } from "./sessionMark";
 
@@ -2464,6 +2465,19 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     expect(main).not.toHaveAttribute("data-drawer");
     fireEvent.click(summary);
     expect(main).toHaveAttribute("data-drawer");
+  });
+
+  // V2: the server's HTML is drawn as most visits begin, with the check in
+  // the field's place: a first visit paints no field that turns into the
+  // check as the page hydrates, and a tap or words in it are not lost; a
+  // browser back gets its field as the page hydrates.
+  it("V2 draws the check in the field's place in the server's HTML, the thread empty", () => {
+    const { html } = prerender("chat", "pt-BR");
+
+    expect(html).toContain('data-check="running"');
+    expect(html).toContain(pt.checking);
+    expect(html).not.toContain("<textarea");
+    expect(html).not.toContain(pt.greeting);
   });
 
   // C4: a language switched while the resume was on its way goes out with

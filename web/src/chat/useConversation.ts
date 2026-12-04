@@ -122,7 +122,11 @@ export function useConversation(challenge: Challenge) {
   // is asked for (open, below).
   const resumeFirst = useRef(false);
   // A session that needs the check is on its way: the field waits for it.
-  const [checking, setChecking] = useState(false);
+  // The server's HTML is drawn so, as most visits begin, and a browser back
+  // gets its field as the page hydrates (the review of pull request #79, V2:
+  // drawn with the field, a first visit painted a field that turned into the
+  // check, losing a tap or words typed before).
+  const [checking, setChecking] = useState(true);
   // The page greets before its conversation answers: a first visit's, and
   // one whose resume was refused, has none to show (the review of pull
   // request #79, C1: tied to the check, the greeting went between the
@@ -143,12 +147,10 @@ export function useConversation(challenge: Challenge) {
     resumeFirst.current = returning;
     // A value the server's HTML cannot know, read once as the page hydrates
     // (react.dev, "Displaying different content on the server and the
-    // client"), before the browser paints.
-    if (!returning) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's own mark, which the server's HTML cannot know
-      setChecking(true);
-      setFresh(say.current === null);
-    }
+    // client"), before the browser paints what hydrated.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's own mark, which the server's HTML cannot know
+    if (returning) setChecking(false);
+    else setFresh(say.current === null);
   }, []);
   const phase = useSyncExternalStore(
     challenge.subscribe,
