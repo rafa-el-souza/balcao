@@ -192,8 +192,9 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     expect(
       screen.queryByRole("textbox", { name: pt.composer.label }),
     ).toBeNull();
-    // The greeting stays; the openers go, since nothing can be sent.
-    expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
+    // Nothing can be sent: the greeting and its openers go, and the panel
+    // is the page's one word.
+    expect(within(thread()).queryByText(pt.greeting)).toBeNull();
     expect(within(thread()).queryAllByRole("button")).toEqual([]);
     expect(server.polls()).toEqual([]);
 

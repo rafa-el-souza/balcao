@@ -227,8 +227,9 @@ export function Thread({
   onOpener: (key: keyof typeof openers) => void;
   onRetry: (clientId: string, content: Content) => void;
   // A first visit greets before the conversation answers, while the anti-bot
-  // check runs (Chat.tsx); the openers wait with it, and go once it failed,
-  // since nothing can be sent then (docs/prototype/chat-check*.html).
+  // check runs (Chat.tsx), the openers waiting with it; once the check failed
+  // nothing can be sent, and the composer's panel is the page's one word
+  // (docs/prototype/chat-check*.html).
   early: boolean;
 }) {
   const { t } = useTranslation();
@@ -236,9 +237,9 @@ export function Thread({
   const entries = entriesOf(state);
   const firstVisit =
     (state.phase === "ready" || early) &&
+    state.challenged === null &&
     state.deleted === null &&
     entries.length === 0;
-  const offerOpeners = state.challenged === null;
   const waiting = awaiting(state);
   // The tab's cross dims with the one beside "pensando…" (design §10).
   useTabLamp(waiting);
@@ -310,28 +311,26 @@ export function Thread({
           >
             <p>{t("chat.greeting")}</p>
           </li>
-          {offerOpeners && (
-            <li className={cx(styles.msg, styles.openers)}>
-              <ul className={parts.chips}>
-                {Object.entries(openers).map(([key, opener]) =>
-                  isOpener(key) ? (
-                    <li key={key}>
-                      <button
-                        type="button"
-                        className={parts.chip}
-                        lang={openerLang(key)}
-                        onClick={() => {
-                          onOpener(key);
-                        }}
-                      >
-                        {opener.text}
-                      </button>
-                    </li>
-                  ) : null,
-                )}
-              </ul>
-            </li>
-          )}
+          <li className={cx(styles.msg, styles.openers)}>
+            <ul className={parts.chips}>
+              {Object.entries(openers).map(([key, opener]) =>
+                isOpener(key) ? (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      className={parts.chip}
+                      lang={openerLang(key)}
+                      onClick={() => {
+                        onOpener(key);
+                      }}
+                    >
+                      {opener.text}
+                    </button>
+                  </li>
+                ) : null,
+              )}
+            </ul>
+          </li>
         </>
       )}
       {entries.map((entry) => (

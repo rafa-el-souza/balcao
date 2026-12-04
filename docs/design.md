@@ -2519,7 +2519,9 @@ a reservation (M2-4; the note below).
   - **The greeting comes first.** A first visit greets and offers the
     openers while the check runs, since they are fixed text; an opener
     pressed meanwhile waits for the check and its session, as a message
-    did. Once the check failed the greeting stays and the openers go.
+    did. Once the check failed nothing can be sent: the greeting and the
+    openers go, and the panel is the page's one word (the greeting's "or
+    start with one of these" would point at nothing).
   - **A browser back skips the check.** The page could not tell a
     returning browser, whose cookie is HttpOnly, so every page load ran
     the check, a returning visitor's too, and Cloudflare saw every visit.
