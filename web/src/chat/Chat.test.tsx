@@ -2591,6 +2591,32 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     expect(html).not.toMatch(/role="status"[^>]*>(?!<\/)/);
   });
 
+  // X1 (found verifying the fix review): a tick keeps the check's panel,
+  // Cloudflare's box with its answer, until the session answers; drawn as
+  // running, the box sat over the sheet's words.
+  it("X1 keeps the tick's panel until the session answers", async () => {
+    turnstile().answer = "hold";
+    const release = holdFirst("/api/session");
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    act(() => {
+      turnstile().interactive();
+    });
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(sessions()).toHaveLength(1);
+    });
+
+    expect(place()).toHaveAttribute("data-check", "asking");
+    release();
+    await ready();
+    expect(place()).not.toHaveAttribute("data-check");
+  });
+
   // C4: a language switched while the resume was on its way goes out with
   // the check's token, never with neither token nor cookie, which the
   // server would refuse and the edge would count (SR-01).

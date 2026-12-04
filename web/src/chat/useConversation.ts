@@ -584,11 +584,18 @@ export function useConversation(challenge: Challenge) {
 
   const refused = waiting ? pollRefused : null;
   const offline = waiting && refused === null && pollFailures >= 2;
+  // A tick keeps the check's panel, Cloudflare's box with its answer, until
+  // the session answers: drawn as running again, the box sat over the sheet's
+  // words (found verifying the fix review of #79, X1). Adjusted as the page
+  // draws, as React's guide does for state that follows a value.
+  const [ticked, setTicked] = useState(false);
+  if (phase === "asking" && !ticked) setTicked(true);
+  if (ticked && phase !== "asking" && !checking) setTicked(false);
   // A check that runs or asks for a tick comes before a refusal it may end:
   // a send after a refusal asks for a new session, and its check is shown
   // (the review of pull request #79, C2).
   const check: Check =
-    phase === "asking"
+    phase === "asking" || (ticked && checking && phase !== "running")
       ? "asking"
       : checking || phase === "running"
         ? "running"
