@@ -686,17 +686,13 @@
     border-top: var(--rule-hairline);
   }
 
-  /* The check's panel too, which would cover the field and the suggestions in a composer that
-     keeps only its field: the sheet says the check runs, and closing the drawer brings the panel
-     back (the review of pull request #53). */
+  /* The check's panel too, which has nothing to show while the drawer is open: the drawer opens
+     only while no check asks for a tick or failed, when the sheet says a check runs (Chat.tsx;
+     the reviews of pull requests #53 and #79, C3). */
   .chat[data-drawer] .suggest,
   .chat[data-drawer] .antibot,
   .chat[data-drawer] .panel {
     display: none;
-  }
-
-  .chat[data-drawer] .place[data-check] > .composerRow {
-    visibility: visible;
   }
 
   /* Room under the conversation, so its last entry can scroll into the upper half. */

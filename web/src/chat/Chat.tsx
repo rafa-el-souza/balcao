@@ -63,6 +63,17 @@ export function Chat() {
   useTicking(glass.open.some((turn) => turn.running));
   const empty = glass.last === null && glass.leading.length === 0;
   const [drawer, setDrawer] = useState(false);
+  // The check's panel, Cloudflare's box or the refusal with its retry, is
+  // where the visitor must act, and the drawer would cover the composer's
+  // place: the drawer closes when the check asks for a tick or fails, and
+  // opens on neither (the review of pull request #79, C3). Adjusted as the
+  // page draws, as React's guide does for state that follows a value.
+  const needsVisitor = check === "asking" || check === "failed";
+  const [neededVisitor, setNeededVisitor] = useState(needsVisitor);
+  if (needsVisitor !== neededVisitor) {
+    setNeededVisitor(needsVisitor);
+    if (needsVisitor) setDrawer(false);
+  }
   const opener = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
   const rows = useRef<HTMLDivElement>(null);
@@ -127,6 +138,7 @@ export function Chat() {
   // The drawer opens over the lower half, so the conversation scrolls its
   // last entry into the upper one; closing it gives the focus back.
   const openDrawer = () => {
+    if (needsVisitor) return;
     setDrawer(true);
     window.requestAnimationFrame(() => {
       closer.current?.focus();
@@ -157,6 +169,19 @@ export function Chat() {
       wide.removeEventListener("change", onChange);
     };
   }, [drawer]);
+  // The drawer the check closed held the focus: the opener takes it, as
+  // when the visitor closes it (C3).
+  useEffect(() => {
+    const wide =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia(WIDE).matches;
+    if (
+      needsVisitor &&
+      !wide &&
+      instrument.current?.contains(document.activeElement)
+    )
+      opener.current?.focus();
+  }, [needsVisitor]);
   // Escape closes the open drawer.
   useEffect(() => {
     if (!drawer) return;

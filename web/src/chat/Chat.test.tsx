@@ -2422,6 +2422,50 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     expect(reset()).toHaveFocus();
   });
 
+  // C3: the panel the visitor must act in is never under the drawer: the
+  // drawer closes when the check asks for a tick or fails, opens on neither,
+  // and does not open by itself once the check passed.
+  it("C3 closes the drawer when the check asks for a tick or fails, and opens none until it passes", async () => {
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    const main = document.querySelector("main") as HTMLElement;
+    const summary = document.querySelector(
+      'button[aria-controls="glass"]',
+    ) as HTMLElement;
+
+    fireEvent.click(summary);
+    expect(main).toHaveAttribute("data-drawer");
+    act(() => {
+      turnstile().interactive();
+    });
+    expect(main).not.toHaveAttribute("data-drawer");
+    fireEvent.click(summary);
+    expect(main).not.toHaveAttribute("data-drawer");
+    expect(summary).toHaveAttribute("aria-expanded", "false");
+
+    act(() => {
+      turnstile().fail();
+    });
+    await waitFor(() => {
+      expect(place()).toHaveAttribute("data-check", "failed");
+    });
+    fireEvent.click(summary);
+    expect(main).not.toHaveAttribute("data-drawer");
+
+    turnstile().answer = "token";
+    fireEvent.click(
+      within(place()).getByRole("button", { name: pt.challengeRetry }),
+    );
+    await ready();
+    expect(main).not.toHaveAttribute("data-drawer");
+    fireEvent.click(summary);
+    expect(main).toHaveAttribute("data-drawer");
+  });
+
   // C4: a language switched while the resume was on its way goes out with
   // the check's token, never with neither token nor cookie, which the
   // server would refuse and the edge would count (SR-01).
