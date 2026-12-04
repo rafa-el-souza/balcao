@@ -251,6 +251,14 @@ export function Chat() {
                 <div className={styles.panel}>
                   <div className={styles.widget} ref={placeWidget} />
                   <div className={styles.checkSay} role="status">
+                    {/* The sheet says it where the field will be; a screen
+                        reader hears it here (the review of pull request #79,
+                        C7). */}
+                    {check === "running" && (
+                      <span className={parts.visuallyHidden}>
+                        {t("chat.checking")}
+                      </span>
+                    )}
                     {check === "asking" && (
                       <span className={parts.visuallyHidden}>
                         {t("chat.checkTick")}

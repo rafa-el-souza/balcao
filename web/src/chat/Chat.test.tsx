@@ -481,7 +481,8 @@ describe("SR-39 FR-18 the check in the composer's place", () => {
     renderPage(<Chat />);
 
     expect(place()).toHaveAttribute("data-check", "running");
-    expect(within(place()).getByText(pt.checking)).toBeInTheDocument();
+    // The sheet's words, and the status a screen reader hears (C7).
+    expect(within(place()).getAllByText(pt.checking)).toHaveLength(2);
     expect(
       screen.queryByRole("textbox", { name: pt.composer.label }),
     ).toBeNull();
@@ -2355,6 +2356,18 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
       expect(server.sent()).toHaveLength(1);
     });
     expect(within(thread()).getByText(pt.thinking)).toBeInTheDocument();
+  });
+
+  // C7: a screen reader hears that the check runs, as the drawing's note
+  // says, through the panel's status.
+  it("C7 says the check runs as a status", async () => {
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+
+    expect(within(place()).getByRole("status")).toHaveTextContent(pt.checking);
   });
 
   // C4: a language switched while the resume was on its way goes out with
