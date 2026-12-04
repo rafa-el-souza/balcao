@@ -299,7 +299,9 @@ export function Chat() {
                       </p>
                     )}
                   </div>
-                  {state.challenged === "refused" && (
+                  {/* The refusal's retry, never a running check's (the fix
+                      review of pull request #79, R3). */}
+                  {check === "failed" && state.challenged === "refused" && (
                     <button
                       type="button"
                       className={cx(styles.suggestion, styles.checkRetry)}

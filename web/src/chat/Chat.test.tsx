@@ -2544,10 +2544,17 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
       expect(turnstile().resets).toHaveLength(1);
     });
     expect(place()).toHaveAttribute("data-check", "running");
+    // R3 (the fix review): the retry is the refusal's, never a check's.
+    expect(
+      within(place()).queryByRole("button", { name: pt.challengeRetry }),
+    ).toBeNull();
 
     act(() => {
       turnstile().interactive();
     });
     expect(place()).toHaveAttribute("data-check", "asking");
+    expect(
+      within(place()).queryByRole("button", { name: pt.challengeRetry }),
+    ).toBeNull();
   });
 });
