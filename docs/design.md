@@ -2534,8 +2534,9 @@ a reservation (M2-4; the note below).
     time is kept, never the token; storage the browser refuses reads as a
     first visit. A lapsed cookie costs one request more, counted against
     SR-01's twenty an hour as any request that would mint. The privacy
-    page says it, beside the cookies. The server's HTML knows no mark, so
-    the page reads it as it hydrates, before it paints.
+    page says it, beside the cookies. The server's HTML is drawn with the
+    check in the field's place, as most visits begin, and a browser back
+    gets its field as the page hydrates.
   - **What the check does**, for the page: `challenge.ts` says whether it
     runs (from the ask, Cloudflare's script loading included), asks for a
     tick, or rests, in place of the mark on its element it set before.
@@ -2543,6 +2544,23 @@ a reservation (M2-4; the note below).
     opener partly under the composer's foot at 320 × 640 px in English,
     with or without the check, since the foot stays over the thread; the
     page scrolls it clear. Left for the interface review at M3's close.
+  - **What the review changed** (#79, every claim `cliente`, each fixed
+    with its test): the greeting stays from the check to the
+    conversation's first answer, where tied to the check it went between
+    the session and that answer (C1); a check that runs or asks for a tick
+    shows over an earlier refusal, so a send after a refusal does not hide
+    Cloudflare's box (C2); the drawer at 390 px closes when the check asks
+    for a tick or fails and opens on neither, where its sheet said the
+    check ran over a refusal it hid (C3); a refused resume leaves no
+    session to go out with neither token nor cookie, which the edge would
+    have counted a second time (C4); the field a check takes comes back
+    with its focus, its height and no composition left open (C5); an
+    opener pressed while the check runs shows "pensando…" (C6); a screen
+    reader hears that the check runs (C7); a page the landing's opener
+    brought shows no greeting and openers of its own while the check runs,
+    since the visitor chose one already (V1); and the server's HTML draws
+    the check, where it drew a field that turned into the check as the
+    page hydrated, losing a tap or words typed before (V2).
   - **To production:** the owner's deploy from the operator account, by
     the runbook's checklist, after this pull request; the deploy-path diff
     names no file of this slice. The real key answers on the public name
