@@ -9,12 +9,14 @@ Rails.application.config.action_cable.allow_same_origin_as_host = false
 Rails.application.config.action_cable.mount_path = nil
 
 # The WebSocket driver Action Cable builds for each socket (websocket-driver
-# 0.8.2; ADR-0015).
+# 0.9.2; ADR-0015).
 #
 # Threat model SR-04 (option A): Action Cable builds it with no size limit, so
 # websocket-driver's own applies, 64 MiB a message, buffered whole before
 # anything reads it. It takes 16 KiB: a longer message closes the socket with
-# 1009, from the frame's header. A page's command is about a hundred bytes.
+# 1009, from the frame's header; since 0.9.2 the limit also bounds what the
+# driver holds unread, so a message in one frame passes up to 16,376 bytes of
+# text, its frame's 16 KiB. A page's command is about a hundred bytes.
 # Action Cable has no setting for it; when Rails ships one, this goes.
 #
 # SR-40: a ping or a pong from the client fails the connection at once. A

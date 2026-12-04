@@ -4,8 +4,11 @@ require "websocket/driver"
 # Action Cable builds its WebSocket driver with no size limit, so
 # websocket-driver's own applies: 64 MiB a message, buffered whole before
 # anything reads it. The app gives the driver 16 KiB (ADR-0015, option A); a
-# page's command is about a hundred bytes.
-RSpec.describe "SR-04 a cable message over 16 KiB closes the socket" do
+# page's command is about a hundred bytes. Since websocket-driver 0.9.2 the
+# limit also bounds what the driver holds unread, a frame's header and mask
+# included: a message in one frame passes up to 16,376 bytes of text, its
+# frame's 16 KiB (design §10's note of 2026-12-04).
+RSpec.describe "SR-04 a cable frame over 16 KiB closes the socket" do
   # The socket as the driver sees it: the handshake's env, and what it writes.
   let(:socket) do
     Struct.new(:env, :written) { def write(data) = written << data }
@@ -40,12 +43,13 @@ RSpec.describe "SR-04 a cable message over 16 KiB closes the socket" do
     events
   end
 
-  it "passes a message of 16,384 bytes" do
-    expect(drive("a" * 16_384)).to eq [ [ :message, 16_384 ] ]
+  it "passes a message whose frame is 16 KiB, its header and mask included: 16,376 bytes of text" do
+    expect(header(16_376).bytesize + 16_376).to eq 16 * 1024
+    expect(drive("a" * 16_376)).to eq [ [ :message, 16_376 ] ]
   end
 
-  it "closes with 1009 at 16,385 bytes, and reads nothing after" do
-    expect(drive("a" * 16_385, "a")).to eq [ [ :close, 1009 ] ]
+  it "closes with 1009 at a frame one byte over, and reads nothing after" do
+    expect(drive("a" * 16_377, "a")).to eq [ [ :close, 1009 ] ]
   end
 
   it "closes from the frame's header, before its payload arrives" do
