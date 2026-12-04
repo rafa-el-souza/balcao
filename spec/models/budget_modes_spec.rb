@@ -82,13 +82,20 @@ RSpec.describe "FR-14 SR-02 the budget's automatic modes: economy at 70 %, the d
       expect(Budget.slice).to eq(BigDecimal("5"))
     end
 
+    # The month's row is read inside the travel: read at the real clock, it
+    # was another month's from 2026-12-01 on, and the example failed with no
+    # commit (main's CI of 2026-12-04).
     it "keeps the day's spend beside the month's, the day of São Paulo, started over by a new day's first charge" do
-      travel_to(Time.zone.local(2026, 11, 21, 23, 30)) { spend(2) }
-      expect(month).to have_attributes(day: Date.new(2026, 11, 21), day_spent_usd: BigDecimal("0.2"), spent_usd: BigDecimal("0.2"))
+      travel_to(Time.zone.local(2026, 11, 21, 23, 30)) do
+        spend(2)
+        expect(month).to have_attributes(day: Date.new(2026, 11, 21), day_spent_usd: BigDecimal("0.2"), spent_usd: BigDecimal("0.2"))
+      end
 
       # 00:10 in São Paulo, already 03:10 in UTC.
-      travel_to(Time.zone.local(2026, 11, 22, 0, 10)) { spend(1) }
-      expect(month).to have_attributes(day: Date.new(2026, 11, 22), day_spent_usd: BigDecimal("0.1"), spent_usd: BigDecimal("0.3"))
+      travel_to(Time.zone.local(2026, 11, 22, 0, 10)) do
+        spend(1)
+        expect(month).to have_attributes(day: Date.new(2026, 11, 22), day_spent_usd: BigDecimal("0.1"), spent_usd: BigDecimal("0.3"))
+      end
     end
 
     it "moves to economy once the day's spend reaches the slice, with no model call for the switch, until midnight" do
