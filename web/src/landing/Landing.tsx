@@ -85,7 +85,7 @@ export function Landing() {
             className={styles.qr}
             viewBox="-2 -2 29 29"
             role="img"
-            aria-label={t("landing.bot.qr", { link: BOT_LINK })}
+            aria-label={t("landing.bot.qr", { address: BOT_LINK })}
           >
             <path d={QR_PATH} />
           </svg>
