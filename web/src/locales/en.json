@@ -17,7 +17,7 @@
     "say": "Say:",
     "bot": {
       "title": "Open in Telegram",
-      "qr": "QR code of the bot's link, {{link}}",
+      "qr": "QR code of the bot's link, {{address}}",
       "open": "point your camera, or open",
       "why": "Why Telegram: WhatsApp's business policy turns away a pharmacy without a licence, and this one is fictional."
     },
