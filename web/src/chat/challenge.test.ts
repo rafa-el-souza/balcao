@@ -162,27 +162,104 @@ describe("SR-39 FR-18 the challenge", () => {
     expect(fake.resets).toEqual([]);
   });
 
-  // The widget takes no room until it asks for a tick (interaction-only),
-  // but its element is never empty once drawn: the page spaces it by this
-  // mark (docs/prototype/chat.html draws the line 12 px under the
-  // suggestions).
-  it("marks its element while the widget asks the visitor to tick, until the challenge starts again", async () => {
+  // The page shows the check where the composer's field will be: waiting
+  // while it runs, Cloudflare's box while it asks for a tick, the field once
+  // it answered (docs/prototype/chat-check.html, chat-check-tick.html).
+  it("says what the check does: running from the ask, asking while the widget wants a tick, idle once it answered", async () => {
     const fake = fakeTurnstile("hold");
     window.turnstile = fake.api;
-    const element = container();
-    const challenge = createChallenge(() => "pt-BR");
-    challenge.attach(element);
+    const challenge = attached(() => "pt-BR");
+    const seen: string[] = [];
+    const stop = challenge.subscribe(() => seen.push(challenge.phase));
 
+    expect(challenge.phase).toBe("idle");
     const first = challenge.token();
-    expect(element).not.toHaveAttribute("data-asking");
+    expect(challenge.phase).toBe("running");
     fake.interactive();
-    expect(element).toHaveAttribute("data-asking");
+    expect(challenge.phase).toBe("asking");
     fake.solve("ticked");
     await expect(first).resolves.toBe("ticked");
-    expect(element).toHaveAttribute("data-asking");
+    expect(challenge.phase).toBe("idle");
 
+    const again = challenge.token();
+    expect(challenge.phase).toBe("running");
+    fake.fail();
+    await expect(again).resolves.toBeNull();
+    expect(challenge.phase).toBe("idle");
+
+    stop();
     void challenge.token();
-    expect(element).not.toHaveAttribute("data-asking");
+    expect(seen).toEqual(["running", "asking", "idle", "running", "idle"]);
+  });
+
+  it("is idle again when the tick is left unanswered, and in a browser the widget does not support", async () => {
+    const fake = fakeTurnstile("hold");
+    window.turnstile = fake.api;
+    const challenge = attached(() => "pt-BR");
+
+    const first = challenge.token();
+    fake.interactive();
+    fake.timeout();
+    await expect(first).resolves.toBeNull();
+    expect(challenge.phase).toBe("idle");
+
+    const again = challenge.token();
+    expect(challenge.phase).toBe("running");
+    fake.unsupported();
+    await expect(again).resolves.toBeNull();
+    expect(challenge.phase).toBe("idle");
+    await expect(challenge.token()).resolves.toBeNull();
+    expect(challenge.phase).toBe("idle");
+  });
+
+  it("runs no challenge for a token it already holds", async () => {
+    const fake = fakeTurnstile("hold");
+    window.turnstile = fake.api;
+    const challenge = attached(() => "pt-BR");
+    void challenge.token();
+    fake.solve("first");
+    // Nobody waits: the widget's next token is held.
+    fake.solve("early");
+    const seen: string[] = [];
+    challenge.subscribe(() => seen.push(challenge.phase));
+
+    await expect(challenge.token()).resolves.toBe("early");
+    expect(seen).toEqual([]);
+  });
+
+  it("runs from the ask while Cloudflare's script loads, and is idle again when it does not come", async () => {
+    vi.useFakeTimers();
+    delete window.turnstile;
+    const challenge = attached(() => "pt-BR");
+
+    const token = challenge.token();
+    expect(challenge.phase).toBe("running");
+    await vi.advanceTimersByTimeAsync(SCRIPT_TIMEOUT_MS);
+    await expect(token).resolves.toBeNull();
+    expect(challenge.phase).toBe("idle");
+  });
+
+  it("is idle when there is nowhere to draw the widget", async () => {
+    window.turnstile = fakeTurnstile("hold").api;
+    const challenge = createChallenge(() => "pt-BR");
+
+    await expect(challenge.token()).resolves.toBeNull();
+    expect(challenge.phase).toBe("idle");
+  });
+
+  it("runs the next caller's challenge once the first one's answered", async () => {
+    const fake = fakeTurnstile("hold");
+    window.turnstile = fake.api;
+    const challenge = attached(() => "pt-BR");
+
+    const first = challenge.token();
+    const second = challenge.token();
+    fake.solve("one");
+    await expect(first).resolves.toBe("one");
+    expect(challenge.phase).toBe("running");
+    fake.solve("two");
+    await expect(second).resolves.toBe("two");
+    expect(challenge.phase).toBe("idle");
   });
 
   // The review of pull request #53 (its web verifier's V1): a tick the

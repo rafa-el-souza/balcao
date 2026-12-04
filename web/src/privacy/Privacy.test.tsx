@@ -24,6 +24,25 @@ const plain = (line: string) =>
   line.replace(/<\/?\w+>/g, "").replace(/\s+/g, " ");
 
 describe("Design §6.7 the privacy page, one screen in three languages", () => {
+  // FR-18, SR-39: a browser back within its cookie's life skips the anti-bot
+  // check, for which it keeps when the conversation last opened
+  // (chat/sessionMark.ts); the page says so beside the cookies.
+  it.each([
+    ["pt-BR", "o navegador guarda quando a conversa abriu pela última vez"],
+    ["en", "the browser keeps when the conversation last opened"],
+    [
+      "es",
+      "el navegador guarda cuándo se abrió la conversación por última vez",
+    ],
+  ] as const)(
+    "says in %s what the browser keeps so a visitor back is not checked again",
+    (locale, words) => {
+      renderPage(<Privacy />, locale);
+
+      expect(text()).toContain(words);
+    },
+  );
+
   it("has one first-level heading and its sections in the drawing's order", () => {
     renderPage(<Privacy />);
 

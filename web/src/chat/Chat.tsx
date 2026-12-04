@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Cost, RateContext, useTicking, useTurnLine } from "../trace/Rows";
+import { cx } from "../ui/cx";
 import { Icon } from "../ui/Icon";
 import { LanguageSwitch } from "../ui/LanguageSwitch";
 import parts from "../ui/parts.module.css";
@@ -25,13 +26,14 @@ const WIDE = "(width >= 52rem)";
 // as the server traces them (FR-12), each cost in dollars and in reais at the
 // server's rate, and its head names the budget's mode (FR-14); at 390 px it
 // folds into one line above the composer, which opens it as a drawer over the
-// lower half. Under the composer, Cloudflare Turnstile's widget, which shows
-// itself only when the check wants the visitor, and the line that says who
-// runs the check (FR-18, threat model SR-39). Hidden until their source
-// exists: the pharmacist's presence (M2) and the "agendar" suggestion (FR-08,
-// M2); and the mode and the reais while the server names none. While a turn
-// waits the thread says "pensando…", and past twelve seconds that the answer
-// is taking longer (NFR-03, Thread.tsx).
+// lower half. Cloudflare Turnstile's check stands in the composer's place
+// until it passes (Composer.tsx): Cloudflare's box shows itself there only
+// when the check wants the visitor to tick it; under the composer, the line
+// that says who runs the check (FR-18, threat model SR-39). Hidden until
+// their source exists: the pharmacist's presence (M2) and the "agendar"
+// suggestion (FR-08, M2); and the mode and the reais while the server names
+// none. While a turn waits the thread says "pensando…", and past twelve
+// seconds that the answer is taking longer (NFR-03, Thread.tsx).
 export function Chat() {
   const { t, i18n } = useTranslation();
   // The page's one widget, drawn when the first session asks for a token.
@@ -44,6 +46,7 @@ export function Chat() {
   );
   const {
     state,
+    check,
     offline,
     refused,
     send,
@@ -191,7 +194,7 @@ export function Chat() {
             covered={covered}
             onOpener={sendOpener}
             onRetry={retry}
-            onRetryChallenge={retryChallenge}
+            early={check !== null && state.phase === "loading"}
           />
 
           <div className={styles.counterFoot} ref={foot}>
@@ -237,8 +240,42 @@ export function Chat() {
               onSend={(text) => {
                 void send({ text }, text);
               }}
+              check={check}
+              panel={
+                // Over the sheet and the suggestions while the check asks
+                // for a tick or failed. Cloudflare's box is drawn in it from
+                // the first ask and shows itself only for a tick; the words
+                // are a status, heard when they change.
+                <div className={styles.panel}>
+                  <div className={styles.widget} ref={placeWidget} />
+                  <div className={styles.checkSay} role="status">
+                    {check === "asking" && (
+                      <span className={parts.visuallyHidden}>
+                        {t("chat.checkTick")}
+                      </span>
+                    )}
+                    {check === "failed" && (
+                      <p>
+                        {t(
+                          state.challenged === "unsupported"
+                            ? "chat.challengeUnsupported"
+                            : "chat.challenge",
+                        )}
+                      </p>
+                    )}
+                  </div>
+                  {state.challenged === "refused" && (
+                    <button
+                      type="button"
+                      className={cx(styles.suggestion, styles.checkRetry)}
+                      onClick={retryChallenge}
+                    >
+                      {t("chat.challengeRetry")}
+                    </button>
+                  )}
+                </div>
+              }
             >
-              <div className={styles.challenge} ref={placeWidget} />
               <p className={styles.antibot}>{t("chat.antibot")}</p>
             </Composer>
           </div>

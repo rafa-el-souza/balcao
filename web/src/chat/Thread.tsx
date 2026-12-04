@@ -217,7 +217,7 @@ export function Thread({
   covered,
   onOpener,
   onRetry,
-  onRetryChallenge,
+  early,
 }: {
   state: State;
   offline: boolean;
@@ -226,13 +226,19 @@ export function Thread({
   covered: () => number;
   onOpener: (key: keyof typeof openers) => void;
   onRetry: (clientId: string, content: Content) => void;
-  onRetryChallenge: () => void;
+  // A first visit greets before the conversation answers, while the anti-bot
+  // check runs (Chat.tsx); the openers wait with it, and go once it failed,
+  // since nothing can be sent then (docs/prototype/chat-check*.html).
+  early: boolean;
 }) {
   const { t } = useTranslation();
   const list = useRef<HTMLOListElement>(null);
   const entries = entriesOf(state);
   const firstVisit =
-    state.phase === "ready" && state.deleted === null && entries.length === 0;
+    (state.phase === "ready" || early) &&
+    state.deleted === null &&
+    entries.length === 0;
+  const offerOpeners = state.challenged === null;
   const waiting = awaiting(state);
   // The tab's cross dims with the one beside "pensando…" (design §10).
   useTabLamp(waiting);
@@ -267,11 +273,11 @@ export function Thread({
   // "pensando…" when it appears (review finding C1 of pull request #18), the
   // stamps of a limit or a lost connection (V2), the line a message that
   // could not be sent gains (the owner's round at the MVP close, row
-  // 18-L-notsent), and the anti-bot check's refusal (SR-39).
+  // 18-L-notsent). The anti-bot check's refusal is the composer's (SR-39).
   const unsent = entries.filter(
     (entry) => entry.status === "failed" || entry.status === "refused",
   ).length;
-  const tail = `${String(entries.length)}:${String(unsent)}:${String(waiting)}:${String(offline)}:${refused ?? ""}:${state.challenged ?? ""}`;
+  const tail = `${String(entries.length)}:${String(unsent)}:${String(waiting)}:${String(offline)}:${refused ?? ""}`;
   const revealEnd = useCallback(() => {
     reveal(list.current?.lastElementChild);
   }, [reveal]);
@@ -304,26 +310,28 @@ export function Thread({
           >
             <p>{t("chat.greeting")}</p>
           </li>
-          <li className={cx(styles.msg, styles.openers)}>
-            <ul className={parts.chips}>
-              {Object.entries(openers).map(([key, opener]) =>
-                isOpener(key) ? (
-                  <li key={key}>
-                    <button
-                      type="button"
-                      className={parts.chip}
-                      lang={openerLang(key)}
-                      onClick={() => {
-                        onOpener(key);
-                      }}
-                    >
-                      {opener.text}
-                    </button>
-                  </li>
-                ) : null,
-              )}
-            </ul>
-          </li>
+          {offerOpeners && (
+            <li className={cx(styles.msg, styles.openers)}>
+              <ul className={parts.chips}>
+                {Object.entries(openers).map(([key, opener]) =>
+                  isOpener(key) ? (
+                    <li key={key}>
+                      <button
+                        type="button"
+                        className={parts.chip}
+                        lang={openerLang(key)}
+                        onClick={() => {
+                          onOpener(key);
+                        }}
+                      >
+                        {opener.text}
+                      </button>
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            </li>
+          )}
         </>
       )}
       {entries.map((entry) => (
@@ -338,25 +346,6 @@ export function Thread({
       {offline && (
         <li className={cx(styles.msg, VOICE_CLASS.stamp)} data-voice="stamp">
           <p>{t("chat.offline")}</p>
-        </li>
-      )}
-      {state.challenged === "unsupported" && (
-        <li className={cx(styles.msg, VOICE_CLASS.stamp)} data-voice="stamp">
-          <p>{t("chat.challengeUnsupported")}</p>
-        </li>
-      )}
-      {state.challenged === "refused" && (
-        <li className={cx(styles.msg, VOICE_CLASS.stamp)} data-voice="stamp">
-          <p>{t("chat.challenge")}</p>
-          <p className={styles.failed}>
-            <button
-              type="button"
-              className={styles.retry}
-              onClick={onRetryChallenge}
-            >
-              {t("chat.challengeRetry")}
-            </button>
-          </p>
         </li>
       )}
     </ol>

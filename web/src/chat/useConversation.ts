@@ -3,10 +3,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -26,6 +28,7 @@ import {
 } from "./api";
 import type { Challenge } from "./challenge";
 import { awaiting, initialState, reduce } from "./conversation";
+import { forgetSession, hasRecentSession, markSession } from "./sessionMark";
 
 // FR-18: the replies and the trace's spans arrive over Action Cable, on the
 // conversation's stream; while the socket is unavailable the page asks
@@ -58,6 +61,13 @@ export const RESUBSCRIBE_MS = 30_000;
 export const CURRENT = ["conversations", "current"] as const;
 
 type OpenerKey = keyof typeof openers;
+
+// What the composer's place shows of the anti-bot check
+// (docs/prototype/chat-check*.html): it runs, where the field will be; it
+// asks for a tick, Cloudflare's box over the field and the suggestions; it
+// failed, with its words and, unless the browser cannot run it, a retry;
+// or nothing, and the field is there.
+export type Check = "running" | "asking" | "failed" | null;
 const LANG = { pt: "pt-BR", en: "en", es: "es" } as const;
 
 export function isOpener(key: string | null): key is OpenerKey {
@@ -104,6 +114,29 @@ export function useConversation(challenge: Challenge) {
   const cable = useContext(CableContext);
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(reduce, initialState);
+  // A browser back within its cookie's life asks for its session without the
+  // check first (sessionMark.ts); any other page's first session waits for
+  // the check, which the composer's place shows from the start. The server's
+  // HTML is drawn knowing no mark (entry-server.tsx): the browser reads its
+  // own as the page hydrates, before it paints and before the first session
+  // is asked for (open, below).
+  const resumeFirst = useRef(false);
+  // A session that needs the check is on its way: the field waits for it.
+  const [checking, setChecking] = useState(false);
+  useLayoutEffect(() => {
+    const returning = hasRecentSession();
+    resumeFirst.current = returning;
+    // A value the server's HTML cannot know, read once as the page hydrates
+    // (react.dev, "Displaying different content on the server and the
+    // client"), before the browser paints.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's own mark, which the server's HTML cannot know
+    if (!returning) setChecking(true);
+  }, []);
+  const phase = useSyncExternalStore(
+    challenge.subscribe,
+    () => challenge.phase,
+    () => "idle",
+  );
   // The first session answered: the conversation may be asked for.
   const [opened, setOpened] = useState(false);
   // The cable's subscription to the conversation's stream is confirmed.
@@ -143,8 +176,18 @@ export function useConversation(challenge: Challenge) {
   // The opener the address brought (?say=), until a session opens for it.
   const say = useRef<OpenerKey | null>(null);
   const refusedCheck = useRef(false);
+  //
+  // A browser back within its cookie's life first resumes: a session without
+  // a token whose refusal only means the cookie did not come back, so the
+  // page runs the check next and says nothing of it. A session that opens
+  // marks the browser; one the server answers needs the check forgets the
+  // mark (sessionMark.ts).
   const session = useCallback(
-    (locale: Locale, mint = false): Promise<Outcome<Session>> => {
+    (
+      locale: Locale,
+      mint = false,
+      resume = false,
+    ): Promise<Outcome<Session>> => {
       if (mint && minting.current) return minting.current;
       const next = sessions.current.then(
         async (): Promise<Outcome<Session>> => {
@@ -162,6 +205,7 @@ export function useConversation(challenge: Challenge) {
           const opened = await api.session(locale, token);
           if (opened.kind === "ok") {
             refusedCheck.current = false;
+            markSession();
             dispatch({
               type: "session",
               conversationId: opened.value.conversation_id,
@@ -169,11 +213,14 @@ export function useConversation(challenge: Challenge) {
               brl: opened.value.brl,
             });
           } else if (opened.kind === "challenge") {
-            refusedCheck.current = true;
-            dispatch({
-              type: "challenged",
-              unsupported: challenge.unsupported,
-            });
+            forgetSession();
+            if (!resume) {
+              refusedCheck.current = true;
+              dispatch({
+                type: "challenged",
+                unsupported: challenge.unsupported,
+              });
+            }
           }
           return opened;
         },
@@ -181,8 +228,11 @@ export function useConversation(challenge: Challenge) {
       sessions.current = next.catch(() => undefined);
       if (mint) {
         minting.current = next;
+        setChecking(true);
         const settled = () => {
-          if (minting.current === next) minting.current = null;
+          if (minting.current !== next) return;
+          minting.current = null;
+          setChecking(false);
         };
         next.then(settled, settled);
       }
@@ -449,7 +499,13 @@ export function useConversation(challenge: Challenge) {
   // the server refused the check (SR-39). The opener the address brought is
   // sent once a session opens (say, above).
   const open = useCallback(async () => {
-    const opened = await session(language(), true);
+    let opened: Outcome<Session> | null = null;
+    if (resumeFirst.current) {
+      resumeFirst.current = false;
+      opened = await session(language(), false, true);
+    }
+    if (opened === null || opened.kind === "challenge")
+      opened = await session(language(), true);
     // A load that ends here has said so: the conversation's answers that a
     // message opens later are polls (row IR-U1).
     if (opened.kind === "limit") {
@@ -499,9 +555,18 @@ export function useConversation(challenge: Challenge) {
 
   const refused = waiting ? pollRefused : null;
   const offline = waiting && refused === null && pollFailures >= 2;
+  const check: Check =
+    state.challenged !== null
+      ? "failed"
+      : phase === "asking"
+        ? "asking"
+        : checking || phase === "running"
+          ? "running"
+          : null;
 
   return {
     state,
+    check,
     offline,
     refused,
     send,

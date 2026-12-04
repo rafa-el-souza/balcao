@@ -8,9 +8,10 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Icon } from "../ui/Icon";
+import { Cross, Icon } from "../ui/Icon";
 import parts from "../ui/parts.module.css";
 import styles from "./Chat.module.css";
+import type { Check } from "./useConversation";
 
 // FR-18: a message holds at most 1,000 characters, and the page says so.
 export const MAX_TEXT = 1000;
@@ -23,13 +24,24 @@ const SUGGESTIONS = ["reserve", "pharmacist"] as const;
 const sizesItself = () =>
   typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
-// What the page puts under the suggestions (children): the anti-bot check's
-// widget and its line (Chat.tsx).
+// The anti-bot check stands in the composer's place (design FR-18, threat
+// model SR-39; docs/prototype/chat-check*.html): while it runs, the sheet
+// says so where the field will be, and the suggestions wait; while it asks
+// for a tick or after it failed, the page's panel (Chat.tsx: Cloudflare's
+// box, or the failure's words) covers the sheet and the suggestions, which
+// keep their room underneath and take nothing. So the composer is as tall
+// in every state of the check as with its field, and nothing around it moves
+// when the field comes back. Under it, what the page puts there (children):
+// the line that says who runs the check.
 export function Composer({
   onSend,
+  check = null,
+  panel,
   children,
 }: {
   onSend: (text: string) => void;
+  check?: Check;
+  panel?: ReactNode;
   children?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
@@ -90,6 +102,8 @@ export function Composer({
     submit();
   };
 
+  const covered = check === "asking" || check === "failed";
+
   return (
     <form
       className={styles.composer}
@@ -98,65 +112,81 @@ export function Composer({
         submit();
       }}
     >
-      <div className={styles.composerRow}>
-        <label className={parts.visuallyHidden} htmlFor="message">
-          {t("chat.composer.label")}
-        </label>
-        <textarea
-          ref={field}
-          id="message"
-          rows={1}
-          maxLength={MAX_TEXT}
-          autoComplete="off"
-          placeholder={t("chat.composer.placeholder")}
-          value={text}
-          {...(count !== null ? { "aria-describedby": countId } : {})}
-          onChange={(event) => {
-            setText(event.target.value);
-          }}
-          onKeyDown={onKeyDown}
-          onCompositionStart={() => {
-            composing.current = true;
-          }}
-          onCompositionEnd={() => {
-            composing.current = false;
-          }}
-        />
-        <div className={styles.composerSide}>
-          {count !== null && (
-            <span
-              className={styles.count}
-              id={countId}
-              {...(full ? { "data-full": "" } : {})}
-            >
-              {count}
-            </span>
+      <div
+        className={styles.place}
+        data-place=""
+        {...(check !== null ? { "data-check": check } : {})}
+      >
+        <div className={styles.composerRow} inert={covered}>
+          {check !== null ? (
+            <p className={styles.checkField}>
+              <Cross className={styles.lamp} /> {t("chat.checking")}
+            </p>
+          ) : (
+            <>
+              <label className={parts.visuallyHidden} htmlFor="message">
+                {t("chat.composer.label")}
+              </label>
+              <textarea
+                ref={field}
+                id="message"
+                rows={1}
+                maxLength={MAX_TEXT}
+                autoComplete="off"
+                placeholder={t("chat.composer.placeholder")}
+                value={text}
+                {...(count !== null ? { "aria-describedby": countId } : {})}
+                onChange={(event) => {
+                  setText(event.target.value);
+                }}
+                onKeyDown={onKeyDown}
+                onCompositionStart={() => {
+                  composing.current = true;
+                }}
+                onCompositionEnd={() => {
+                  composing.current = false;
+                }}
+              />
+              <div className={styles.composerSide}>
+                {count !== null && (
+                  <span
+                    className={styles.count}
+                    id={countId}
+                    {...(full ? { "data-full": "" } : {})}
+                  >
+                    {count}
+                  </span>
+                )}
+                <button type="submit" className={styles.send}>
+                  {t("chat.composer.send")} <Icon name="send" />
+                </button>
+              </div>
+            </>
           )}
-          <button type="submit" className={styles.send}>
-            {t("chat.composer.send")} <Icon name="send" />
-          </button>
         </div>
+        <p className={styles.suggest} inert={covered}>
+          <span className={styles.suggestLabel}>
+            {t("chat.composer.suggestions")}
+          </span>
+          {SUGGESTIONS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className={styles.suggestion}
+              disabled={check !== null}
+              onClick={() => {
+                setText(t(`chat.composer.${name}Text`));
+                field.current?.focus();
+              }}
+            >
+              {t(`chat.composer.${name}`)}
+            </button>
+          ))}
+        </p>
+        {panel}
       </div>
       <p className={parts.visuallyHidden} role="status">
         {announced}
-      </p>
-      <p className={styles.suggest}>
-        <span className={styles.suggestLabel}>
-          {t("chat.composer.suggestions")}
-        </span>
-        {SUGGESTIONS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            className={styles.suggestion}
-            onClick={() => {
-              setText(t(`chat.composer.${name}Text`));
-              field.current?.focus();
-            }}
-          >
-            {t(`chat.composer.${name}`)}
-          </button>
-        ))}
       </p>
       {children}
     </form>

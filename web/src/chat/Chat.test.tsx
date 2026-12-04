@@ -24,6 +24,7 @@ import { renderPage } from "../test/render";
 import { LIT_ICON, tabIcon } from "../test/tabIcon";
 import { serverClock } from "./api";
 import { Chat } from "./Chat";
+import { hasRecentSession, markSession } from "./sessionMark";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const pt = ptBR.chat;
@@ -49,6 +50,11 @@ const ready = () =>
   waitFor(() => {
     expect(server.polls()).toHaveLength(1);
   });
+
+// The composer's field and suggestions, and the anti-bot check's panel over
+// them while it asks for a tick or failed (docs/prototype/chat-check*.html).
+const place = () => document.querySelector("[data-place]") as HTMLElement;
+const reset = () => screen.getByRole("button", { name: pt.glass.reset });
 
 function type(text: string) {
   fireEvent.change(field(), { target: { value: text } });
@@ -117,10 +123,11 @@ describe("FR-21 the chat's openers (threat model SR-34)", () => {
 });
 
 // Threat model SR-39, ADR-0012: the server mints a visitor only with the token
-// of Cloudflare Turnstile's widget, which the page runs as it loads, under the
-// composer, saying who runs it; a page that brings back its cookie needs none.
+// of Cloudflare Turnstile's widget, which the page runs as it loads, in the
+// composer's place, saying who runs it; a page that brings back its cookie
+// needs none.
 describe("SR-39 FR-18 the anti-bot check", () => {
-  it("runs the widget under the composer, in the page's language, and says who runs the check", async () => {
+  it("runs the widget in the composer's place, in the page's language, and says who runs the check", async () => {
     renderPage(<Chat />);
     await ready();
 
@@ -132,7 +139,8 @@ describe("SR-39 FR-18 the anti-bot check", () => {
       appearance: "interaction-only",
     });
     const form = field().closest("form");
-    expect(form).toContainElement(widget[0]?.container ?? null);
+    expect(place()).toContainElement(widget[0]?.container ?? null);
+    expect(form).toContainElement(place());
     expect(
       within(form as HTMLElement).getByText(pt.antibot),
     ).toBeInTheDocument();
@@ -176,10 +184,17 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     server.answers.session.push({ status: 403, body: { error: "challenge" } });
     renderPage(<Chat />);
 
-    const retry = await within(thread()).findByRole("button", {
+    const retry = await within(place()).findByRole("button", {
       name: pt.challengeRetry,
     });
-    expect(within(thread()).getByText(pt.challenge)).toBeInTheDocument();
+    expect(within(place()).getByText(pt.challenge)).toBeInTheDocument();
+    expect(place()).toHaveAttribute("data-check", "failed");
+    expect(
+      screen.queryByRole("textbox", { name: pt.composer.label }),
+    ).toBeNull();
+    // The greeting stays; the openers go, since nothing can be sent.
+    expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
+    expect(within(thread()).queryAllByRole("button")).toEqual([]);
     expect(server.polls()).toEqual([]);
 
     fireEvent.click(retry);
@@ -191,14 +206,16 @@ describe("SR-39 FR-18 the anti-bot check", () => {
       { language: "pt-BR", turnstile_token: DUMMY_TOKEN },
       undefined,
     ]);
-    expect(within(thread()).queryByText(pt.challenge)).toBeNull();
+    expect(screen.queryByText(pt.challenge)).toBeNull();
     expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
+    expect(field()).toBeInTheDocument();
   });
 
   // The review of pull request #53 (its web verifier's V4): an opener that
   // could not go before the visitor wrote is dropped, never sent after the
-  // visitor's own words.
-  it("drops the opener the page came with once the visitor writes before a session opened", async () => {
+  // visitor's own words. With the check failed the field is covered: the
+  // glass box's commands are the visitor's words that can still go.
+  it("drops the opener the page came with once the visitor sends a command before a session opened", async () => {
     window.history.replaceState(null, "", "/chat?say=stock_pt");
     server.answers.session.push(
       { status: 403, body: { error: "challenge" } },
@@ -206,17 +223,16 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     );
     server.answers.messages.push({ status: 401, body: { error: "session" } });
     renderPage(<Chat />);
-    await within(thread()).findByRole("button", { name: pt.challengeRetry });
+    await within(place()).findByRole("button", { name: pt.challengeRetry });
 
-    type("tem dipirona?");
-    fireEvent.keyDown(field(), { key: "Enter" });
+    fireEvent.click(reset());
     await waitFor(() => {
       expect(
         server.requests.filter((request) => request.path === "/api/session"),
       ).toHaveLength(2);
     });
     fireEvent.click(
-      await within(thread()).findByRole("button", { name: pt.challengeRetry }),
+      await within(place()).findByRole("button", { name: pt.challengeRetry }),
     );
 
     await ready();
@@ -231,7 +247,7 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     renderPage(<Chat />);
 
     fireEvent.click(
-      await within(thread()).findByRole("button", { name: pt.challengeRetry }),
+      await within(place()).findByRole("button", { name: pt.challengeRetry }),
     );
 
     await waitFor(() => {
@@ -256,11 +272,11 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     });
 
     expect(
-      await within(thread()).findByText(pt.challengeUnsupported),
+      await within(place()).findByText(pt.challengeUnsupported),
     ).toBeInTheDocument();
-    expect(within(thread()).queryByText(pt.challenge)).toBeNull();
+    expect(screen.queryByText(pt.challenge)).toBeNull();
     expect(
-      within(thread()).queryByRole("button", { name: pt.challengeRetry }),
+      screen.queryByRole("button", { name: pt.challengeRetry }),
     ).toBeNull();
   });
 
@@ -295,15 +311,15 @@ describe("SR-39 FR-18 the anti-bot check", () => {
   it("drops the refusal once a message goes through on a cookie another tab got", async () => {
     server.answers.session.push({ status: 403, body: { error: "challenge" } });
     renderPage(<Chat />);
-    await within(thread()).findByText(pt.challenge);
+    await within(place()).findByText(pt.challenge);
 
-    type("tem dipirona?");
-    fireEvent.keyDown(field(), { key: "Enter" });
+    fireEvent.click(reset());
     await ready();
 
     await waitFor(() => {
-      expect(within(thread()).queryByText(pt.challenge)).toBeNull();
+      expect(screen.queryByText(pt.challenge)).toBeNull();
     });
+    expect(field()).toBeInTheDocument();
     const switches = screen.getAllByRole("button", { name: /^ES Español$/ });
     fireEvent.click(switches[0] as HTMLElement);
     await waitFor(() => {
@@ -324,16 +340,16 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     type("tem dipirona?");
     fireEvent.keyDown(field(), { key: "Enter" });
 
-    expect(await within(thread()).findByText(pt.challenge)).toBeInTheDocument();
+    expect(await within(place()).findByText(pt.challenge)).toBeInTheDocument();
     expect(
       within(thread()).getByRole("button", { name: pt.retry }),
     ).toBeInTheDocument();
 
     fireEvent.click(
-      within(thread()).getByRole("button", { name: pt.challengeRetry }),
+      within(place()).getByRole("button", { name: pt.challengeRetry }),
     );
     await waitFor(() => {
-      expect(within(thread()).queryByText(pt.challenge)).toBeNull();
+      expect(screen.queryByText(pt.challenge)).toBeNull();
     });
     const sessions = server.requests.filter(
       (request) => request.path === "/api/session",
@@ -366,7 +382,7 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     expect(
       server.requests.filter((request) => request.path === "/api/session"),
     ).toHaveLength(2);
-    expect(within(thread()).getByText(pt.challenge)).toBeInTheDocument();
+    expect(within(place()).getByText(pt.challenge)).toBeInTheDocument();
   });
 
   // Review finding C4 of pull request #53: the polls that find the cookie
@@ -411,7 +427,7 @@ describe("SR-39 FR-18 the anti-bot check", () => {
     act(() => {
       turnstile().fail();
     });
-    await within(thread()).findByText(pt.challenge);
+    await within(place()).findByText(pt.challenge);
     expect(server.requests).toHaveLength(1);
 
     const switches = screen.getAllByRole("button", { name: /^EN English$/ });
@@ -451,6 +467,161 @@ describe("SR-39 FR-18 the anti-bot check", () => {
       { language: "pt-BR", turnstile_token: DUMMY_TOKEN },
     ]);
     expect(turnstile().resets).toEqual(["widget-1"]);
+  });
+});
+
+// The check stands where the field will be, and nothing around the composer
+// moves when it passes (docs/prototype/chat-check.html, chat-check-tick.html,
+// chat-check-failed.html; the owner's choice of 2026-12-04). The heights are
+// measured in a browser (e2e/check-place.e2e.ts).
+describe("SR-39 FR-18 the check in the composer's place", () => {
+  it("says the check runs where the field will be, with the suggestions waiting, and gives the field once the session opens", async () => {
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+
+    expect(place()).toHaveAttribute("data-check", "running");
+    expect(within(place()).getByText(pt.checking)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: pt.composer.label }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: pt.composer.send })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: pt.composer.reserve }),
+    ).toBeDisabled();
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+
+    act(() => {
+      turnstile().solve();
+    });
+    await ready();
+
+    expect(place()).not.toHaveAttribute("data-check");
+    expect(field()).toBeInTheDocument();
+    expect(screen.queryByText(pt.checking)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: pt.composer.reserve }),
+    ).toBeEnabled();
+  });
+
+  it("greets a first visit while the check runs, and sends an opener pressed meanwhile once the session opens", async () => {
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+
+    expect(within(thread()).getByText(pt.greeting)).toBeInTheDocument();
+    fireEvent.click(
+      within(thread()).getByRole("button", { name: openers.stock_pt.text }),
+    );
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    expect(server.sent()).toEqual([]);
+
+    act(() => {
+      turnstile().solve();
+    });
+
+    await waitFor(() => {
+      expect(server.sent()).toHaveLength(1);
+    });
+    expect(server.sent()[0]?.body).toMatchObject({ say: "stock_pt" });
+  });
+
+  it("shows Cloudflare's box in the composer's place while it asks for a tick, says so, and gives the field once it is ticked", async () => {
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+
+    act(() => {
+      turnstile().interactive();
+    });
+
+    expect(place()).toHaveAttribute("data-check", "asking");
+    const box = turnstile().rendered[0]?.container ?? null;
+    expect(place()).toContainElement(box);
+    expect(within(place()).getByRole("status")).toHaveTextContent(pt.checkTick);
+    // What the box covers keeps its room, and takes nothing.
+    for (const covered of place().querySelectorAll(":scope > [inert]"))
+      expect(covered).not.toContainElement(box);
+    expect(place().querySelectorAll(":scope > [inert]")).toHaveLength(2);
+
+    act(() => {
+      turnstile().solve();
+    });
+    await ready();
+    expect(place()).not.toHaveAttribute("data-check");
+    expect(within(place()).getByRole("status")).toBeEmptyDOMElement();
+    expect(field()).toBeInTheDocument();
+  });
+
+  it("says the check failed in the composer's place, as a status the visitor hears", async () => {
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+
+    act(() => {
+      turnstile().fail();
+    });
+
+    await waitFor(() => {
+      expect(place()).toHaveAttribute("data-check", "failed");
+    });
+    expect(within(place()).getByRole("status")).toHaveTextContent(pt.challenge);
+  });
+});
+
+// A browser that opened a session within its cookie's life asks for it
+// without the check first; the check runs only when the server answers that
+// the cookie did not come back (chat/sessionMark.ts).
+describe("SR-39 FR-18 a browser back within its cookie's life", () => {
+  it("asks for its session without the check, runs none when its cookie answers, and shows the field from the start", async () => {
+    markSession();
+    renderPage(<Chat />);
+
+    expect(field()).toBeInTheDocument();
+    expect(place()).not.toHaveAttribute("data-check");
+    await ready();
+
+    expect(server.requests[0]?.body).toEqual({ language: "pt-BR" });
+    expect(turnstile().rendered).toEqual([]);
+  });
+
+  it("runs the check when its cookie did not come back, and says no refusal meanwhile", async () => {
+    markSession();
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    renderPage(<Chat />);
+    await ready();
+
+    const sessions = server.requests.filter(
+      (request) => request.path === "/api/session",
+    );
+    expect(sessions.map((request) => request.body)).toEqual([
+      { language: "pt-BR" },
+      { language: "pt-BR", turnstile_token: DUMMY_TOKEN },
+    ]);
+    expect(screen.queryByText(pt.challenge)).toBeNull();
+    expect(field()).toBeInTheDocument();
+    expect(hasRecentSession()).toBe(true);
+  });
+
+  it("is marked once a session opens, and forgets the mark when the server answers that the check is needed", async () => {
+    renderPage(<Chat />);
+    await ready();
+    expect(hasRecentSession()).toBe(true);
+
+    server.answers.messages.push({ status: 401, body: { error: "session" } });
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    type("tem dipirona?");
+    fireEvent.keyDown(field(), { key: "Enter" });
+
+    await within(place()).findByText(pt.challenge);
+    expect(hasRecentSession()).toBe(false);
   });
 });
 
@@ -550,16 +721,22 @@ describe("FR-18 the composer", () => {
     type("a".repeat(800));
     expect(screen.queryByText(/de 1\.000/)).toBeNull();
 
+    // The composer's own status, beside the anti-bot check's in its place.
+    const announced = () =>
+      screen
+        .getAllByRole("status")
+        .filter((status) => !place().contains(status));
     type("a".repeat(801));
     expect(field()).toHaveAccessibleDescription("801 de 1.000");
-    expect(screen.getByRole("status")).toHaveTextContent("801 de 1.000");
+    expect(announced()).toHaveLength(1);
+    expect(announced()[0]).toHaveTextContent("801 de 1.000");
 
     // Announced when it appears and at the limit, not at every key.
     type("a".repeat(802));
     expect(field()).toHaveAccessibleDescription("802 de 1.000");
-    expect(screen.getByRole("status")).toHaveTextContent("801 de 1.000");
+    expect(announced()[0]).toHaveTextContent("801 de 1.000");
     type("a".repeat(1000));
-    expect(screen.getByRole("status")).toHaveTextContent("1.000 de 1.000");
+    expect(announced()[0]).toHaveTextContent("1.000 de 1.000");
   });
 
   it("puts a suggestion in the field for the visitor to finish, and sends nothing", async () => {
@@ -1752,7 +1929,10 @@ describe("FR-21 one session at a time", () => {
     expect(sessions()[1]?.body).toEqual({ language: "en" });
   });
 
+  // A first visit's field waits for the check and its session: a browser
+  // back within its cookie's life has its field from the start.
   it("sends a message typed before the first session answers only after it, once", async () => {
+    markSession();
     const release = holdFirstSession();
     renderPage(<Chat />);
     await waitFor(() => {

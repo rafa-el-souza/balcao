@@ -288,17 +288,93 @@
   cursor: pointer;
 }
 
-/* Cloudflare Turnstile's widget, which shows itself only when the check wants the visitor to tick
-   it (data-asking, set by web/src/chat/challenge.ts), centred under the suggestions; and the line
-   that says who runs the check, 12 px under them while the widget takes no room (FR-18,
-   docs/prototype/chat.html). */
-.challenge {
-  display: flex;
-  justify-content: center;
+/* A suggestion waits while the anti-bot check runs: a control that takes nothing yet. */
+.suggestion:disabled {
+  color: var(--color-ink-2);
+  cursor: not-allowed;
 }
 
-.challenge[data-asking] {
-  margin-top: var(--space-3);
+/* The anti-bot check in the composer's place (FR-18, SR-39; docs/prototype/chat-check*.html, the
+   owner's choice of 2026-12-04). While it runs, the sheet stays without its paper and says so where
+   the field will be, the cross breathing 12 px from the words. While it asks for a tick or after it
+   failed, the panel covers the sheet and the suggestions, which keep their room underneath, so the
+   composer is as tall in every state as with its field and nothing around it moves. */
+.place {
+  position: relative;
+}
+
+.composerRow:has(.checkField) {
+  background: none;
+}
+
+/* Exactly the field's height, so the sheet keeps its own: the words take two lines where one does
+   not hold them (Spanish at 390 px, any language at 320), set close enough to fit. */
+.checkField {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--touch);
+  margin: 0;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  color: var(--color-ink-2);
+  font-style: italic;
+  line-height: 1.25;
+}
+
+.checkField .lamp {
+  margin-right: 0;
+}
+
+.place[data-check="asking"] > .composerRow,
+.place[data-check="asking"] > .suggest,
+.place[data-check="failed"] > .composerRow,
+.place[data-check="failed"] > .suggest {
+  visibility: hidden;
+}
+
+/* Cloudflare's box is drawn in the panel from the first ask: while the check runs the panel has no
+   frame and lets the pointer through, and the box takes no room until it asks for a tick
+   (interaction-only, challenge.ts); with no check the panel is hidden, the box a tick leaves
+   included. */
+.panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-rule-strong);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  text-align: center;
+  visibility: hidden;
+}
+
+.place[data-check="running"] .panel {
+  border-color: transparent;
+  pointer-events: none;
+  visibility: visible;
+}
+
+.place[data-check="asking"] .panel,
+.place[data-check="failed"] .panel {
+  visibility: visible;
+}
+
+.place[data-check="failed"] .widget {
+  display: none;
+}
+
+.checkSay p {
+  margin: 0;
+}
+
+.checkRetry {
+  color: var(--color-accent);
 }
 
 .antibot {
@@ -610,13 +686,17 @@
     border-top: var(--rule-hairline);
   }
 
-  /* The widget too, which grows the composer by its box when it asks for a tick: the drawer's
-     bottom inset is the composer's height without it (the review of pull request #53). Closing
-     the drawer brings it back. */
+  /* The check's panel too, which would cover the field and the suggestions in a composer that
+     keeps only its field: the sheet says the check runs, and closing the drawer brings the panel
+     back (the review of pull request #53). */
   .chat[data-drawer] .suggest,
   .chat[data-drawer] .antibot,
-  .chat[data-drawer] .challenge {
+  .chat[data-drawer] .panel {
     display: none;
+  }
+
+  .chat[data-drawer] .place[data-check] > .composerRow {
+    visibility: visible;
   }
 
   /* Room under the conversation, so its last entry can scroll into the upper half. */
