@@ -217,6 +217,8 @@ describe("Design §10 the landing shows nothing before its source exists", () =>
     expect(screen.queryByRole("link", { name: /status/i })).toBeNull();
     expect(
       screen.getAllByRole("img").map((img) => img.getAttribute("aria-label")),
-    ).toEqual([ptBR.landing.bot.qr.replace("{{link}}", "t.me/BalcaoDemoBot")]);
+    ).toEqual([
+      ptBR.landing.bot.qr.replace("{{address}}", "t.me/BalcaoDemoBot"),
+    ]);
   });
 });

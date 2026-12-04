@@ -17,7 +17,7 @@
     "say": "Di:",
     "bot": {
       "title": "Abrir en Telegram",
-      "qr": "Código QR del enlace del bot, {{link}}",
+      "qr": "Código QR del enlace del bot, {{address}}",
       "open": "apunta la cámara, o abre",
       "why": "Por qué Telegram: la política de WhatsApp para empresas no acepta una farmacia sin licencia, y esta es ficticia."
     },
