@@ -2268,3 +2268,54 @@ describe("FR-18 and FR-21 the fixes' own edges (fix review of pull request #14)"
     expect(items()).toEqual(["primeira", "segunda", text, pt.thinking]);
   });
 });
+
+// The review of pull request #79: the anti-bot check in the composer's place.
+describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", () => {
+  const sessions = () =>
+    server.requests.filter((request) => request.path === "/api/session");
+
+  // Holds the first request to a path until the test lets it answer.
+  function holdFirst(path: string) {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let seen = false;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      const first = url === path && !seen;
+      if (first) seen = true;
+      const answer = server.fetch(url, init);
+      return first ? held.then(() => answer) : answer;
+    });
+    return () => {
+      release();
+    };
+  }
+
+  // C2: a check run after a refusal, for an opener the visitor pressed,
+  // shows Cloudflare's box when it asks for a tick, not the refusal.
+  it("C2 shows Cloudflare's box when a check after a refusal asks for a tick", async () => {
+    turnstile().answer = "hold";
+    server.answers.session.push({ status: 403, body: { error: "challenge" } });
+    server.answers.messages.push({ status: 401, body: { error: "session" } });
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    fireEvent.click(
+      within(thread()).getByRole("button", { name: openers.stock_pt.text }),
+    );
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(turnstile().resets).toHaveLength(1);
+    });
+    expect(place()).toHaveAttribute("data-check", "running");
+
+    act(() => {
+      turnstile().interactive();
+    });
+    expect(place()).toHaveAttribute("data-check", "asking");
+  });
+});

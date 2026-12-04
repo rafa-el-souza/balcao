@@ -555,13 +555,16 @@ export function useConversation(challenge: Challenge) {
 
   const refused = waiting ? pollRefused : null;
   const offline = waiting && refused === null && pollFailures >= 2;
+  // A check that runs or asks for a tick comes before a refusal it may end:
+  // a send after a refusal asks for a new session, and its check is shown
+  // (the review of pull request #79, C2).
   const check: Check =
-    state.challenged !== null
-      ? "failed"
-      : phase === "asking"
-        ? "asking"
-        : checking || phase === "running"
-          ? "running"
+    phase === "asking"
+      ? "asking"
+      : checking || phase === "running"
+        ? "running"
+        : state.challenged !== null
+          ? "failed"
           : null;
 
   return {
