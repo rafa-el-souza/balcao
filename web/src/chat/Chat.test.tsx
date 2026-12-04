@@ -2335,6 +2335,28 @@ describe("SR-39 FR-18 FR-21 the check's place under review (pull request #79)", 
     expect(server.sent()[0]?.body).toMatchObject({ say: "stock_pt" });
   });
 
+  // C6: an opener pressed while the check runs is taken: "pensando…" says
+  // so under it, as the drawings' notes promise, until its answer.
+  it("C6 says 'pensando…' under an opener pressed while the check runs", async () => {
+    turnstile().answer = "hold";
+    renderPage(<Chat />);
+    await waitFor(() => {
+      expect(turnstile().rendered).toHaveLength(1);
+    });
+    fireEvent.click(
+      within(thread()).getByRole("button", { name: openers.stock_pt.text }),
+    );
+
+    expect(within(thread()).getByText(pt.thinking)).toBeInTheDocument();
+    act(() => {
+      turnstile().solve();
+    });
+    await waitFor(() => {
+      expect(server.sent()).toHaveLength(1);
+    });
+    expect(within(thread()).getByText(pt.thinking)).toBeInTheDocument();
+  });
+
   // C4: a language switched while the resume was on its way goes out with
   // the check's token, never with neither token nor cookie, which the
   // server would refuse and the edge would count (SR-01).

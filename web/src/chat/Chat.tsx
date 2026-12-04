@@ -196,6 +196,7 @@ export function Chat() {
             onOpener={sendOpener}
             onRetry={retry}
             early={early}
+            holding={check === "running" || check === "asking"}
           />
 
           <div className={styles.counterFoot} ref={foot}>
