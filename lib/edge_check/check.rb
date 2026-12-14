@@ -70,10 +70,16 @@ module EdgeCheck
 
   class Check
     # The edge's limit on a source's requests without a session (FR-14's 60
-    # in a minute, threat model SR-01), which counts a window from its first
-    # request: this many are asked, its 60 and a margin, and its minute in
-    # seconds.
-    LIMIT_TRIES = 70
+    # in a minute, threat model SR-01) counts a window from its first
+    # request, so a window opened before the limit's requests (by the check's
+    # own request without a session, or a run stopped partway and asked
+    # again within the minute) may close among them. Twice its 60 are asked:
+    # wherever that window closes, the old one takes at most 60 without
+    # refusing and the new one gets the 61 it needs, as long as they all fall
+    # within a minute, in which a window closes at most once (review finding
+    # C1 of pull request #91). When the limit holds, the 429 comes after
+    # about seventy. Its minute in seconds.
+    LIMIT_TRIES = 120
     LIMIT_PERIOD = 60
     # How many of them are in flight at once. One after another, seventy
     # spread over some eighty seconds from the development account on
@@ -93,7 +99,6 @@ module EdgeCheck
 
     # Asks every probe, then the edge's limit, and answers whether all held.
     def run
-      @started = @clock.call
       answers = EdgeCheck.probes(@host).to_h { |probe| [ probe, @requester.call(@host, probe) ] }
       policy = answers.find { |probe, _| probe.label == "the health check" }&.last&.headers&.fetch("content-security-policy", nil)
       answers.each { |probe, answer| judge(probe, answer, policy) }
@@ -167,17 +172,18 @@ module EdgeCheck
 
     # The limit's requests go LIMIT_WORKERS at a time, and no new one once
     # the edge refused. A 429 is judged for the set; none is a failure when
-    # the check's every request fell within one of the limit's minutes, and
-    # inconclusive otherwise, since a window may have closed among them.
+    # they took less than the limit's minute, and inconclusive otherwise,
+    # since its window may have closed more than once among them.
     def judge_limit(policy)
       probe = Probe.app("a request past the edge's limit", "/api/conversations/current", CATALOGUE.fetch("a request past the edge's limit"))
+      started = @clock.call
       refused, last = ask_limit(probe)
       if refused
         report(probe.label, refused.status, set_problems(probe, refused, policy))
-      elsif (elapsed = @clock.call - @started) > LIMIT_PERIOD
+      elsif (elapsed = @clock.call - started) >= LIMIT_PERIOD
         @inconclusive << probe.label
-        @out.puts "INCONCLUSIVE #{probe.label}: no 429 in #{LIMIT_TRIES} requests, but #{elapsed.round} s passed since the check's " \
-                  "first request, more than the limit's minute, so they may have fallen in two of its windows"
+        @out.puts "INCONCLUSIVE #{probe.label}: no 429 in #{LIMIT_TRIES} requests, but they took #{elapsed.round} s, " \
+                  "the limit's minute or more, so its window may have closed more than once among them"
       else
         report(probe.label, last.status, [ "no 429 in #{LIMIT_TRIES} requests" ])
       end

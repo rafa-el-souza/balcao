@@ -135,7 +135,7 @@ RSpec.describe "SR-03 bin/edge-check reads a deployed host's answers from outsid
     overrides["a request past the edge's limit"] = ->(_) { EdgeCheck::Answer.new(status: 401, headers: set, body: "") }
 
     expect(run).to be false
-    expect(out.string).to include("FAIL a request past the edge's limit: no 429 in 70 requests")
+    expect(out.string).to include("FAIL a request past the edge's limit: no 429 in 120 requests")
   end
 
   # SR-01 from outside. Against production on 2026-12-14 each request took
@@ -172,10 +172,36 @@ RSpec.describe "SR-03 bin/edge-check reads a deployed host's answers from outsid
     expect(asked.count("a request past the edge's limit")).to be <= limit_after + EdgeCheck::Check::LIMIT_WORKERS
   end
 
-  # The limit counts a minute from a window's first request, which is at or
-  # after the check's first: when more than a minute passed since that, no
-  # 429 proves nothing, since the requests may have fallen in two windows.
-  it "SR-01: says inconclusive, not failed, when the edge never refused and more than its minute passed since the check's first request" do
+  # Review finding C1 of pull request #91: the limit counts a minute from a
+  # window's first request, and a window opened before the limit's requests
+  # (by the check's own request without a session, or a run stopped partway
+  # and asked again within the minute) may close among them. The worst place
+  # for it: the old window takes all it can without refusing, up to its 60,
+  # and the new one still needs 61.
+  it "SR-01: sees the edge refuse when a window opened before the limit's requests closes among them, wherever it closes" do
+    count = 0
+    calls = 0
+    lock = Mutex.new
+    overrides["the API without a session"] = lambda do |_|
+      lock.synchronize { count += 1 }
+      EdgeCheck::Answer.new(status: 401, headers: set, body: "")
+    end
+    overrides["a request past the edge's limit"] = lambda do |_|
+      lock.synchronize do
+        count = 0 if (calls += 1) == 60
+        count += 1
+        EdgeCheck::Answer.new(status: count > 60 ? 429 : 401, headers: set, body: "")
+      end
+    end
+
+    expect(run).to be true
+    expect(out.string).to include("ok   a request past the edge's limit: 429")
+  end
+
+  # Within less than a minute a window closes at most once, so the limit's
+  # requests reach past it in one of two; when they took a minute or more,
+  # no 429 proves nothing.
+  it "SR-01: says inconclusive, not failed, when the edge never refused and its requests took the limit's minute or more" do
     now = 0
     lock = Mutex.new
     overrides["a request past the edge's limit"] = lambda do |_|
@@ -184,7 +210,7 @@ RSpec.describe "SR-03 bin/edge-check reads a deployed host's answers from outsid
     end
 
     expect(check(clock: -> { lock.synchronize { now } }).run).to be false
-    expect(out.string).to include("INCONCLUSIVE a request past the edge's limit: no 429 in 70 requests, but 70 s passed since the check's first request",
+    expect(out.string).to include("INCONCLUSIVE a request past the edge's limit: no 429 in 120 requests, but they took 120 s",
                                   "edge-check: 1 inconclusive")
     expect(out.string).not_to include("FAIL", "every answer held")
   end
@@ -205,7 +231,7 @@ RSpec.describe "SR-03 bin/edge-check reads a deployed host's answers from outsid
   it "SR-01: asks past FR-14's limit on a source's requests without a session, by its numbers" do
     anonymous = EdgeLimits::LIMITS.fetch("ip/anonymous")
 
-    expect(EdgeCheck::Check::LIMIT_TRIES).to be > anonymous.limit
+    expect(EdgeCheck::Check::LIMIT_TRIES).to eq(2 * anonymous.limit)
     expect(EdgeCheck::Check::LIMIT_PERIOD).to eq(anonymous.period.to_i)
   end
 
