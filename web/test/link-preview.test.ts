@@ -156,7 +156,8 @@ describe("Design §6.7 the link preview, in each page's shell and language", () 
         width: 1200,
         height: 630,
       });
-      expect(png.length).toBeLessThan(150 * 1024);
+      // Decimal kilobytes, as NFR-10's budget reads them.
+      expect(png.length).toBeLessThan(150_000);
     },
   );
 });
