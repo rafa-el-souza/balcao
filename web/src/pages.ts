@@ -37,3 +37,12 @@ export const TITLES = {
   trace: "trace.title",
   privacy: "privacy.title",
 } as const satisfies Record<Page, string>;
+
+// A page's description, for search engines and for the card a chat app draws
+// from a shared link (design §6.7, the link preview).
+export const DESCRIPTIONS = {
+  landing: "landing.description",
+  chat: "chat.description",
+  trace: "trace.description",
+  privacy: "privacy.description",
+} as const satisfies Record<Page, string>;

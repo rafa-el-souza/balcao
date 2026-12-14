@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "Balcão",
-    "pharmacy": "Farmácia Copaíba"
+    "pharmacy": "Farmácia Copaíba",
+    "previewAlt": "Balcão, Farmácia Copaíba. Um atendente de IA para uma farmácia de bairro. Fictícia. Funcionando. Com a caixa de vidro aberta."
   },
   "separator": " · ",
   "language": {
@@ -12,6 +13,7 @@
   },
   "landing": {
     "title": "Balcão · um atendente de IA para uma farmácia de bairro",
+    "description": "Fictícia. Funcionando. Com a caixa de vidro aberta: cada resposta mostra as ferramentas que usou, o tempo e o custo.",
     "headline": "Um atendente de IA para uma farmácia de bairro.",
     "lede": "Fictícia. Funcionando. Com a caixa de vidro aberta.",
     "say": "Diga:",
@@ -61,6 +63,7 @@
   },
   "chat": {
     "title": "Conversa · Balcão",
+    "description": "Converse com a Farmácia Copaíba, fictícia: estoque, preço e reservas, com a caixa de vidro ao lado mostrando cada passo.",
     "conversation": "Conversa",
     "heading": "Conversa com a Farmácia Copaíba",
     "greeting": "Olá! Posso ver estoque e preço ou reservar um produto. É só escrever, ou começar por uma destas:",
@@ -218,6 +221,7 @@
   },
   "trace": {
     "title": "Trace da conversa · Balcão",
+    "description": "Cada turno de uma conversa com o Balcão: as chamadas ao modelo, as ferramentas, o tempo e o custo.",
     "pageName": "trace da conversa",
     "heading_zero": "Conversa <token>{{token}}</token>, iniciada em {{date}} às {{time}}, ainda sem turnos",
     "heading_one": "Conversa <token>{{token}}</token>, iniciada em {{date}} às {{time}}, com {{count}} turno",
@@ -241,6 +245,7 @@
   },
   "privacy": {
     "title": "Privacidade · Balcão",
+    "description": "O que o Balcão guarda de uma conversa, por quanto tempo e como apagar; vale para o site e para o bot no Telegram.",
     "pageName": "privacidade",
     "link": "Privacidade",
     "heading": "Privacidade",
