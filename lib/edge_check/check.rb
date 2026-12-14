@@ -190,14 +190,17 @@ module EdgeCheck
     end
 
     # The edge's first refusal, if any, and the last answer. A request that
-    # raises ends the check as one asked in a row would: the queue is
-    # emptied, so no other is sent, and join raises it.
+    # raises empties the queue, so no other is sent, and ends the check as
+    # one asked in a row would, unless the edge refused one of those already
+    # in flight: then the limit was seen, and the error is moot (review
+    # finding C2 of pull request #91).
     def ask_limit(probe)
       queue = Queue.new
       LIMIT_TRIES.times { queue << probe }
       queue.close
       lock = Mutex.new
       refused = last = nil
+      errors = []
       Array.new(LIMIT_WORKERS) do
         Thread.new do
           Thread.current.report_on_exception = false
@@ -208,11 +211,13 @@ module EdgeCheck
               refused ||= answer if answer.status == asked.status
             end
           end
-        rescue StandardError
+        rescue StandardError => e
           queue.clear
-          raise
+          lock.synchronize { errors << e }
         end
       end.each(&:join)
+      raise errors.first if refused.nil? && errors.any?
+
       [ refused, last ]
     end
 

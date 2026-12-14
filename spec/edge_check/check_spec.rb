@@ -228,6 +228,32 @@ RSpec.describe "SR-03 bin/edge-check reads a deployed host's answers from outsid
     expect(asked.count("a request past the edge's limit")).to be <= EdgeCheck::Check::LIMIT_WORKERS
   end
 
+  # Review finding C2 of pull request #91: a request still in flight that
+  # raised after the edge refused ended the check with no summary, though
+  # the limit was seen to hold; asked one after another, it was never sent.
+  it "SR-01: judges the edge's refusal when a request still in flight raises after it" do
+    workers = EdgeCheck::Check::LIMIT_WORKERS
+    calls = 0
+    lock = Mutex.new
+    together = ConditionVariable.new
+    until_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1
+    overrides["a request past the edge's limit"] = lambda do |_|
+      number = lock.synchronize do
+        mine = calls += 1
+        together.broadcast
+        together.wait(lock, 0.05) while calls < workers && Process.clock_gettime(Process::CLOCK_MONOTONIC) < until_at
+        mine
+      end
+      return EdgeCheck::Answer.new(status: 429, headers: set, body: "") if number == 1
+
+      sleep 0.1
+      raise Net::ReadTimeout
+    end
+
+    expect(run).to be true
+    expect(out.string).to include("ok   a request past the edge's limit: 429", "edge-check: every answer held")
+  end
+
   it "SR-01: asks past FR-14's limit on a source's requests without a session, by its numbers" do
     anonymous = EdgeLimits::LIMITS.fetch("ip/anonymous")
 
