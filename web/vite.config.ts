@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { basename, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,6 +37,9 @@ const css: CSSOptions = {
 // web/dist/shells/<page>.<locale>.html, with the document's lang and title.
 // Rails sends the one for the route and the language
 // (app/controllers/spa_controller.rb); the browser hydrates it (src/main.tsx).
+// The head also gets what a link preview reads (design §6.7): the page's
+// description and the card's tags, whose addresses are whole, on the public
+// name, and whose image is the language's own PNG under a hashed name.
 const SHELL_HTML = '<html lang="pt-BR">';
 const SHELL_TITLE = "<title>Balcão</title>";
 
@@ -45,6 +49,44 @@ const escapeHtml = (text: string) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+
+// The link preview's image: 1200 x 630, the large card's frame, one per
+// language, drawn in docs/prototype/preview.html and its siblings
+// (test/link-preview.test.ts holds the size).
+const PREVIEW = { width: 1200, height: 630 } as const;
+
+interface Head {
+  title: string;
+  description: string;
+  siteName: string;
+  imageAlt: string;
+  url: string;
+  image: string;
+}
+
+const headOf = (head: Head) =>
+  [
+    `<title>${escapeHtml(head.title)}</title>`,
+    ...(
+      [
+        ["name", "description", head.description],
+        ["property", "og:type", "website"],
+        ["property", "og:site_name", head.siteName],
+        ["property", "og:title", head.title],
+        ["property", "og:description", head.description],
+        ["property", "og:url", head.url],
+        ["property", "og:image", head.image],
+        ["property", "og:image:type", "image/png"],
+        ["property", "og:image:width", String(PREVIEW.width)],
+        ["property", "og:image:height", String(PREVIEW.height)],
+        ["property", "og:image:alt", head.imageAlt],
+        ["name", "twitter:card", "summary_large_image"],
+      ] as const
+    ).map(
+      ([attribute, key, content]) =>
+        `<meta ${attribute}="${key}" content="${escapeHtml(content)}" />`,
+    ),
+  ].join("\n    ");
 
 function prerenderShells(): Plugin {
   return {
@@ -77,19 +119,44 @@ function prerenderShells(): Plugin {
           render: (
             page: string,
             locale: string,
-          ) => { html: string; title: string };
+          ) => {
+            html: string;
+            title: string;
+            description: string;
+            siteName: string;
+            imageAlt: string;
+          };
           PAGES: Record<string, string>;
           LOCALES: readonly string[];
+          PUBLIC_ORIGIN: string;
         };
-        for (const page of Object.keys(entry.PAGES)) {
+        const images = new Map<string, string>();
+        for (const locale of entry.LOCALES) {
+          const source = readFileSync(
+            new URL(`./src/preview/${locale}.png`, import.meta.url),
+          );
+          const hash = createHash("sha256")
+            .update(source)
+            .digest("hex")
+            .slice(0, 8);
+          const fileName = `assets/preview-${locale}-${hash}.png`;
+          this.emitFile({ type: "asset", fileName, source });
+          images.set(locale, `${entry.PUBLIC_ORIGIN}/${fileName}`);
+        }
+        for (const [page, route] of Object.entries(entry.PAGES)) {
           for (const locale of entry.LOCALES) {
-            const { html, title } = entry.render(page, locale);
+            const { html, ...words } = entry.render(page, locale);
+            const head = headOf({
+              ...words,
+              url: `${entry.PUBLIC_ORIGIN}${route}`,
+              image: images.get(locale) ?? "",
+            });
             this.emitFile({
               type: "asset",
               fileName: `shells/${page}.${locale}.html`,
               source: template
                 .replace(SHELL_HTML, `<html lang="${locale}">`)
-                .replace(SHELL_TITLE, `<title>${escapeHtml(title)}</title>`)
+                .replace(SHELL_TITLE, () => head)
                 .replace(
                   SHELL_ROOT,
                   `<div id="root" data-page="${page}">${html}</div>`,

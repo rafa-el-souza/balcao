@@ -8,6 +8,13 @@ export const EMAIL = "rafasouza.dev@pm.me";
 export const EMAIL_SUBJECT = "Balcão: contato";
 export const MAILTO = `mailto:${EMAIL}?subject=${encodeURIComponent(EMAIL_SUBJECT)}`;
 
+// The demo's public name, the one Kamal's proxy serves (config/deploy.yml).
+// The shells are built before any host is known, so a link preview's
+// addresses are written on it (design §6.7, web/vite.config.ts); a rehearsal
+// host's cards point at the public name's image, which is the same file.
+export const PUBLIC_HOST = "balcao.rafasouza.dev.br";
+export const PUBLIC_ORIGIN = `https://${PUBLIC_HOST}`;
+
 // The project's documents, linked from "Como é feito".
 export const REPOSITORY_URL = "https://github.com/rafa-el-souza/balcao";
 export const DOCUMENTS = {
