@@ -44,7 +44,8 @@ RSpec.describe "SR-03 bin/edge-check reads a deployed host's answers from outsid
     end
   end
 
-  def run = EdgeCheck::Check.new("https://#{host}", out:, requester: ->(_host, probe) { answer_for(probe) }).run
+  def check(**options) = EdgeCheck::Check.new("https://#{host}", out:, requester: ->(_host, probe) { answer_for(probe) }, **options)
+  def run = check.run
 
   it "passes a host whose every answer holds, asking the proxy's own two answers and the edge's limit" do
     expect(run).to be true
@@ -134,7 +135,130 @@ RSpec.describe "SR-03 bin/edge-check reads a deployed host's answers from outsid
     overrides["a request past the edge's limit"] = ->(_) { EdgeCheck::Answer.new(status: 401, headers: set, body: "") }
 
     expect(run).to be false
-    expect(out.string).to include("FAIL a request past the edge's limit: no 429 in 70 requests")
+    expect(out.string).to include("FAIL a request past the edge's limit: no 429 in 120 requests")
+  end
+
+  # SR-01 from outside. Against production on 2026-12-14 each request took
+  # about 1.17 s from the development account, so seventy in a row spread
+  # over some eighty seconds, no sixty-one fell in one of the limit's
+  # minutes, and the check failed a limit that held: the same seventy at
+  # once got sixty 401s and ten 429s. The stand-in holds each request until
+  # the check has as many in flight as it sends at once, or a second passes.
+  it "SR-01: asks past the edge's limit with its requests in flight together, so a slow link still fits 61 in the limit's minute" do
+    workers = EdgeCheck::Check::LIMIT_WORKERS
+    lock = Mutex.new
+    together = ConditionVariable.new
+    sent = in_flight = most = 0
+    until_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1
+    overrides["a request past the edge's limit"] = lambda do |_|
+      lock.synchronize do
+        number = sent += 1
+        in_flight += 1
+        most = [ most, in_flight ].max
+        together.broadcast
+        together.wait(lock, 0.05) while most < workers && Process.clock_gettime(Process::CLOCK_MONOTONIC) < until_at
+        in_flight -= 1
+        EdgeCheck::Answer.new(status: number > 60 ? 429 : 401, headers: set, body: "")
+      end
+    end
+
+    expect(run).to be true
+    expect(most).to eq(workers)
+    expect(out.string).to include("ok   a request past the edge's limit: 429", "edge-check: every answer held")
+  end
+
+  it "SR-01: stops asking past the edge's limit once it refused, but for the requests already in flight" do
+    expect(run).to be true
+    expect(asked.count("a request past the edge's limit")).to be <= limit_after + EdgeCheck::Check::LIMIT_WORKERS
+  end
+
+  # Review finding C1 of pull request #91: the limit counts a minute from a
+  # window's first request, and a window opened before the limit's requests
+  # (by the check's own request without a session, or a run stopped partway
+  # and asked again within the minute) may close among them. The worst place
+  # for it: the old window takes all it can without refusing, up to its 60,
+  # and the new one still needs 61.
+  it "SR-01: sees the edge refuse when a window opened before the limit's requests closes among them, wherever it closes" do
+    count = 0
+    calls = 0
+    lock = Mutex.new
+    overrides["the API without a session"] = lambda do |_|
+      lock.synchronize { count += 1 }
+      EdgeCheck::Answer.new(status: 401, headers: set, body: "")
+    end
+    overrides["a request past the edge's limit"] = lambda do |_|
+      lock.synchronize do
+        count = 0 if (calls += 1) == 60
+        count += 1
+        EdgeCheck::Answer.new(status: count > 60 ? 429 : 401, headers: set, body: "")
+      end
+    end
+
+    expect(run).to be true
+    expect(out.string).to include("ok   a request past the edge's limit: 429")
+  end
+
+  # Within less than a minute a window closes at most once, so the limit's
+  # requests reach past it in one of two; when they took a minute or more,
+  # no 429 proves nothing.
+  it "SR-01: says inconclusive, not failed, when the edge never refused and its requests took the limit's minute or more" do
+    now = 0
+    lock = Mutex.new
+    overrides["a request past the edge's limit"] = lambda do |_|
+      lock.synchronize { now += 1 }
+      EdgeCheck::Answer.new(status: 401, headers: set, body: "")
+    end
+
+    expect(check(clock: -> { lock.synchronize { now } }).run).to be false
+    expect(out.string).to include("INCONCLUSIVE a request past the edge's limit: no 429 in 120 requests, but they took 120 s",
+                                  "edge-check: 1 inconclusive")
+    expect(out.string).not_to include("FAIL", "every answer held")
+  end
+
+  it "SR-01: ends the check on a request past the edge's limit that raises, asking no more of them" do
+    raised = false
+    lock = Mutex.new
+    overrides["a request past the edge's limit"] = lambda do |_|
+      raise Net::OpenTimeout, "execution expired" unless lock.synchronize { raised.tap { raised = true } }
+
+      EdgeCheck::Answer.new(status: 401, headers: set, body: "")
+    end
+
+    expect { run }.to raise_error(Net::OpenTimeout)
+    expect(asked.count("a request past the edge's limit")).to be <= EdgeCheck::Check::LIMIT_WORKERS
+  end
+
+  # Review finding C2 of pull request #91: a request still in flight that
+  # raised after the edge refused ended the check with no summary, though
+  # the limit was seen to hold; asked one after another, it was never sent.
+  it "SR-01: judges the edge's refusal when a request still in flight raises after it" do
+    workers = EdgeCheck::Check::LIMIT_WORKERS
+    calls = 0
+    lock = Mutex.new
+    together = ConditionVariable.new
+    until_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 1
+    overrides["a request past the edge's limit"] = lambda do |_|
+      number = lock.synchronize do
+        mine = calls += 1
+        together.broadcast
+        together.wait(lock, 0.05) while calls < workers && Process.clock_gettime(Process::CLOCK_MONOTONIC) < until_at
+        mine
+      end
+      return EdgeCheck::Answer.new(status: 429, headers: set, body: "") if number == 1
+
+      sleep 0.1
+      raise Net::ReadTimeout
+    end
+
+    expect(run).to be true
+    expect(out.string).to include("ok   a request past the edge's limit: 429", "edge-check: every answer held")
+  end
+
+  it "SR-01: asks past FR-14's limit on a source's requests without a session, by its numbers" do
+    anonymous = EdgeLimits::LIMITS.fetch("ip/anonymous")
+
+    expect(EdgeCheck::Check::LIMIT_TRIES).to eq(2 * anonymous.limit)
+    expect(EdgeCheck::Check::LIMIT_PERIOD).to eq(anonymous.period.to_i)
   end
 
   # Review finding C9 of pull request #67: a part of the origin the check
