@@ -69,21 +69,31 @@ module EdgeCheck
   def self.asked(host) = probes(host).map(&:label) & CATALOGUE.keys
 
   class Check
-    # The edge's limit on requests without a session: past this many in a
-    # minute the next is refused (FR-14's 60, and a margin).
+    # The edge's limit on a source's requests without a session (FR-14's 60
+    # in a minute, threat model SR-01), which counts a window from its first
+    # request: this many are asked, its 60 and a margin, and its minute in
+    # seconds.
     LIMIT_TRIES = 70
+    LIMIT_PERIOD = 60
+    # How many of them are in flight at once. One after another, seventy
+    # spread over some eighty seconds from the development account on
+    # 2026-12-14, about 1.17 s each, and no sixty-one fell in one minute.
+    LIMIT_WORKERS = 10
 
-    def initialize(origin, out: $stdout, requester: nil)
+    def initialize(origin, out: $stdout, requester: nil, clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
       uri = origin_of(origin)
       @host = uri.host
       @public_name = @host.casecmp?(Balcao::RequiredEnvironment::PUBLIC_HOST)
       @out = out
       @requester = requester || method(:request)
+      @clock = clock
       @failures = []
+      @inconclusive = []
     end
 
     # Asks every probe, then the edge's limit, and answers whether all held.
     def run
+      @started = @clock.call
       answers = EdgeCheck.probes(@host).to_h { |probe| [ probe, @requester.call(@host, probe) ] }
       policy = answers.find { |probe, _| probe.label == "the health check" }&.last&.headers&.fetch("content-security-policy", nil)
       answers.each { |probe, answer| judge(probe, answer, policy) }
@@ -91,8 +101,9 @@ module EdgeCheck
       INSIDE_ONLY.each { |label| @out.puts "-    #{label}: inside only (spec/requests/response_headers_spec.rb)" }
       ACCEPTED.each { |label| @out.puts "-    #{label}: accepted without the set, not asked (threat model SR-03)" }
       extras(answers)
-      @out.puts(@failures.empty? ? "edge-check: every answer held" : "edge-check: #{@failures.size} failed")
-      @failures.empty?
+      tally = { "failed" => @failures.size, "inconclusive" => @inconclusive.size }.select { |_, count| count.positive? }
+      @out.puts(tally.empty? ? "edge-check: every answer held" : "edge-check: #{tally.map { |word, count| "#{count} #{word}" }.join(", ")}")
+      tally.empty?
     end
 
     private
@@ -154,15 +165,49 @@ module EdgeCheck
       answer.body.to_s.include?(MARKER) ? [ "the page gives back the request's path or query" ] : []
     end
 
+    # The limit's requests go LIMIT_WORKERS at a time, and no new one once
+    # the edge refused. A 429 is judged for the set; none is a failure when
+    # the check's every request fell within one of the limit's minutes, and
+    # inconclusive otherwise, since a window may have closed among them.
     def judge_limit(policy)
       probe = Probe.app("a request past the edge's limit", "/api/conversations/current", CATALOGUE.fetch("a request past the edge's limit"))
-      answer = nil
-      LIMIT_TRIES.times do
-        answer = @requester.call(@host, probe)
-        break if answer.status == probe.status
+      refused, last = ask_limit(probe)
+      if refused
+        report(probe.label, refused.status, set_problems(probe, refused, policy))
+      elsif (elapsed = @clock.call - @started) > LIMIT_PERIOD
+        @inconclusive << probe.label
+        @out.puts "INCONCLUSIVE #{probe.label}: no 429 in #{LIMIT_TRIES} requests, but #{elapsed.round} s passed since the check's " \
+                  "first request, more than the limit's minute, so they may have fallen in two of its windows"
+      else
+        report(probe.label, last.status, [ "no 429 in #{LIMIT_TRIES} requests" ])
       end
-      problems = answer.status == probe.status ? set_problems(probe, answer, policy) : [ "no 429 in #{LIMIT_TRIES} requests" ]
-      report(probe.label, answer.status, problems)
+    end
+
+    # The edge's first refusal, if any, and the last answer. A request that
+    # raises ends the check as one asked in a row would: the queue is
+    # emptied, so no other is sent, and join raises it.
+    def ask_limit(probe)
+      queue = Queue.new
+      LIMIT_TRIES.times { queue << probe }
+      queue.close
+      lock = Mutex.new
+      refused = last = nil
+      Array.new(LIMIT_WORKERS) do
+        Thread.new do
+          Thread.current.report_on_exception = false
+          while lock.synchronize { refused.nil? } && (asked = queue.pop)
+            answer = @requester.call(@host, asked)
+            lock.synchronize do
+              last = answer
+              refused ||= answer if answer.status == asked.status
+            end
+          end
+        rescue StandardError
+          queue.clear
+          raise
+        end
+      end.each(&:join)
+      [ refused, last ]
     end
 
     def report(label, status, problems)

@@ -4,9 +4,11 @@
 # answer of the catalogue one request can reach, and reads each for the
 # headers the application writes on every answer. Part of the rehearsal flow
 # before a production deploy (docs/runbook.md); run from the development
-# account, never in the operator account (SR-38). It spends about seventy
-# requests of the caller's address on the API, whose limit then refuses that
-# address for up to a minute.
+# account, never in the operator account (SR-38). It spends up to seventy
+# requests of the caller's address on the API, ten at a time, whose limit
+# then refuses that address for up to a minute; when no 429 came and more
+# than that minute passed since its first request, the limit's line says
+# inconclusive and it exits 1.
 #
 #   bin/edge-check https://ensaio.rafasouza.dev.br
 require_relative "../lib/edge_check/check"
