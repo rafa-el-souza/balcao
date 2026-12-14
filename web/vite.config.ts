@@ -38,8 +38,10 @@ const css: CSSOptions = {
 // Rails sends the one for the route and the language
 // (app/controllers/spa_controller.rb); the browser hydrates it (src/main.tsx).
 // The head also gets what a link preview reads (design §6.7): the page's
-// description and the card's tags, whose addresses are whole, on the public
-// name, and whose image is the language's own PNG under a hashed name.
+// description and the card's tags, whose image is the language's own PNG
+// under a hashed name, its address whole, on the public name. No og:url:
+// Facebook and LinkedIn read it as the canonical address and would drop the
+// shared address's query (review finding C1 of pull request #90).
 const SHELL_HTML = '<html lang="pt-BR">';
 const SHELL_TITLE = "<title>Balcão</title>";
 
@@ -60,7 +62,6 @@ interface Head {
   description: string;
   siteName: string;
   imageAlt: string;
-  url: string;
   image: string;
 }
 
@@ -74,7 +75,6 @@ const headOf = (head: Head) =>
         ["property", "og:site_name", head.siteName],
         ["property", "og:title", head.title],
         ["property", "og:description", head.description],
-        ["property", "og:url", head.url],
         ["property", "og:image", head.image],
         ["property", "og:image:type", "image/png"],
         ["property", "og:image:width", String(PREVIEW.width)],
@@ -143,12 +143,11 @@ function prerenderShells(): Plugin {
           this.emitFile({ type: "asset", fileName, source });
           images.set(locale, `${entry.PUBLIC_ORIGIN}/${fileName}`);
         }
-        for (const [page, route] of Object.entries(entry.PAGES)) {
+        for (const page of Object.keys(entry.PAGES)) {
           for (const locale of entry.LOCALES) {
             const { html, ...words } = entry.render(page, locale);
             const head = headOf({
               ...words,
-              url: `${entry.PUBLIC_ORIGIN}${route}`,
               image: images.get(locale) ?? "",
             });
             this.emitFile({

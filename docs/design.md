@@ -1731,11 +1731,12 @@ requirements here are NFR-09, NFR-10 and the direction below.
 chat app, a social network or a search engine reads from a shared
 address without running a script: the page's title and description from
 the locale files, in the shell's language, and the Open Graph tags with
-`twitter:card`. Their addresses are whole and on the public name
-(`PUBLIC_ORIGIN` in `web/src/identity.ts`, which a test holds to the
-proxy's host in `config/deploy.yml`), since the shell is built before any
-host is known; a rehearsal host's cards name the same files on the
-public name. The image is one 1200 × 630 PNG per language under a hashed
+`twitter:card`, but no `og:url`, so each app keys the card on the address
+it was given, query included. The image's address is whole and on the
+public name (`PUBLIC_ORIGIN` in `web/src/identity.ts`, which a test holds
+to the proxy's host in `config/deploy.yml`), since the shell is built
+before any host is known; a rehearsal host's cards name the same file on
+the public name. The image is one 1200 × 630 PNG per language under a hashed
 name (`web/src/preview/`), a screenshot of its drawing in
 `docs/prototype/`; a browser never fetches it, so NFR-10's first visit
 does not count it.
@@ -2527,14 +2528,18 @@ a reservation (M2-4; the note below).
     say what each holds. `og:image:alt` reads the image's text. The trace
     page's card is the same for every trace: its token follows the "#",
     which no fetcher sends (FR-12, SR-11).
-  - **The addresses.** Whole, on the public name, which a constant of
-    `web/src/identity.ts` holds and a test holds to the proxy's host;
-    `og:url` is the page's route on it. A language has no address of its
-    own (the server chooses by cookie and `Accept-Language`, NFR-09), so a
-    fetcher with neither gets the Portuguese card, and every language's
-    card names the same `og:url`.
-  - **Left out:** `og:locale`, which the cards read nowhere it matters
-    here; a web manifest (§10's note of 2026-11-13); and a check that
+  - **The addresses.** The image's is whole, on the public name, which a
+    constant of `web/src/identity.ts` holds and a test holds to the
+    proxy's host. No `og:url`: Facebook and LinkedIn read it as the
+    canonical address and key the card on it, so the page's bare route
+    there would drop the shared address's query, FR-21's `?say=`, FR-23's
+    `utm_source` and the `?v=` below (#90's review, C1); without it each
+    app keys the card on the address it was given. A language has no
+    address of its own (the server chooses by cookie and
+    `Accept-Language`, NFR-09), so a fetcher with neither gets the
+    Portuguese card.
+  - **Left out:** `og:url` (above); `og:locale`, which the cards read
+    nowhere it matters here; a web manifest (§10's note of 2026-11-13); and a check that
     the PNG matches its drawing, since a screenshot's anti-aliasing differs
     between machines: the drawing is exported again when it changes.
   - **After a deploy.** A chat app keeps a card it already drew for an

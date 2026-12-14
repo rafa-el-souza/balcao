@@ -108,7 +108,21 @@ describe("Design §6.7 the link preview, in each page's shell and language", () 
       expect(meta.get("og:description")).toEqual([text[page].description]);
       expect(meta.get("og:site_name")).toEqual([text.app.name]);
       expect(meta.get("og:type")).toEqual(["website"]);
-      expect(meta.get("og:url")).toEqual([`${PUBLIC_ORIGIN}${PAGES[page]}`]);
+    },
+  );
+
+  // Facebook and LinkedIn read og:url as the page's canonical address and
+  // key the card on it, so a route there would drop the shared address's
+  // query: a ?say= opener, a referrer's utm_source, a ?v= that asks for a
+  // fresh card (review finding C1 of pull request #90). Without it, each
+  // app keys the card on the address it was given.
+  it.each(cases)(
+    "names no canonical address for %s in %s, so the shared one stands",
+    (page, locale) => {
+      const html = shells.get(`shells/${page}.${locale}.html`) ?? "";
+
+      expect(metaOf(html).has("og:url")).toBe(false);
+      expect(html).not.toMatch(/rel="canonical"/);
     },
   );
 
