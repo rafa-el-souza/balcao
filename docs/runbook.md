@@ -757,9 +757,16 @@ and the demo's stays with the demo. It runs in the rehearsal's own mode
    reach, reads each for the headers the application writes on every
    answer, reads the proxy's own two answers (its redirect of plain HTTP,
    its page for a host it does not serve) for their accepted shape, prints
-   the headers the edge adds, and exits 1 on any miss. It spends about
-   seventy requests of your address on the API, whose limit then refuses
-   it for up to a minute. On 2026-11-21 it passed against the MVP host.
+   the headers the edge adds, and exits 1 on any miss. It spends up to
+   seventy requests of your address on the API, ten at a time, whose limit
+   then refuses it for up to a minute. When no 429 came and more than that
+   minute passed since the check's first request, the limit's line says
+   `INCONCLUSIVE` rather than `FAIL` (the requests may have fallen in two
+   of its windows), and it exits 1: the limit was not seen, so the run is
+   not a pass. On 2026-11-21 it passed against the MVP host. On 2026-12-14,
+   asking those seventy one after another, it failed a limit that held:
+   from the development account each took about 1.17 s, and no sixty-one
+   fell in one minute; asked ten at a time, they did.
    Since M3-6b it reads noindex too: on every answer of a rehearsal host,
    on none of the public name's but the trace page's own.
 6. **Delete it** at the session's end: `kamal registry remove -d ensaio`
