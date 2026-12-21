@@ -5,7 +5,7 @@ gem "rails", "~> 8.1.4", ">= 8.1.4.1"
 # Rails' own messages and formats in pt-BR and es; loads only config.i18n.available_locales (design NFR-09)
 gem "rails-i18n", "~> 8.1"
 # Use postgresql as the database for Active Record
-gem "pg", "~> 1.1"
+gem "pg", "~> 1.7"
 # Use the Puma web server [https://github.com/puma/puma]
 gem "puma", ">= 5.0"
 
@@ -21,7 +21,7 @@ gem "solid_queue"
 gem "solid_cable"
 
 # The official Anthropic SDK: the model client and its tool runner (design §6.4, §6.9)
-gem "anthropic", "~> 2.14"
+gem "anthropic", "~> 2.20"
 
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
